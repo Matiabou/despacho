@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.4.0';
+  const VERSION = '2.0.0';
 
   /* ---------- utilidades ---------- */
   function rng(seed) {
@@ -164,7 +164,7 @@
       emit(type, payload) { const e = { type, ts: s.clock(), ...payload }; for (const f of listeners) { try { f(e); } catch (_) { /* un listener roto no tumba el store */ } } },
       today() { return dstr(new Date(s.clock())); },
       add(o) { s.orders.push(o); if (!s.byDate.has(o.date)) s.byDate.set(o.date, []); s.byDate.get(o.date).push(o); },
-      seq: { order: 100000, po: 5000 },
+      seq: { order: 100000, po: 5000 }, mods: { boost: {}, blocked: {} }, alerted: {},
     };
     for (const o of s.orders) {
       if (!s.byDate.has(o.date)) s.byDate.set(o.date, []);
@@ -358,9 +358,11 @@
   function zoneService(s, { days = 14 } = {}) {
     const today = s.today();
     return ZONES.map((z) => {
-      let n = 0, late = 0, rev = 0;
-      for (let d = addDays(today, -days); d < today; d = addDays(d, 1)) for (const o of s.byDate.get(d) || []) if (o.zone === z.id) { n++; rev += o.total; if (o.late) late++; }
-      return { zone: z.id, name: z.name, warehouse: z.wh, orders: n, onTimeRate: n ? round((1 - late / n) * 100, 1) : null, avgTicket: n ? round(rev / n) : 0 };
+      let n = 0, late = 0, rev = 0; const daily = [];
+      for (let d = addDays(today, -days); d < today; d = addDays(d, 1)) { let c = 0; for (const o of s.byDate.get(d) || []) if (o.zone === z.id) { n++; c++; rev += o.total; if (o.late) late++; } daily.push(c); }
+      const todayN = (s.byDate.get(today) || []).filter((o) => o.zone === z.id).length;
+      return { zone: z.id, name: z.name, warehouse: z.wh, orders: n, today: todayN, onTimeRate: n ? round((1 - late / n) * 100, 1) : null, avgTicket: n ? round(rev / n) : 0, daily,
+        blocked: !!(s.mods.blocked[z.id] > s.clock()), promo: !!(s.mods.boost[z.id] > s.clock()) };
     }).sort((a, b) => a.onTimeRate - b.onTimeRate);
   }
 
@@ -387,6 +389,7 @@
     const inv = Object.fromEntries(inventory(s).map((r) => [r.sku + '|' + r.wh, r]));
     for (const [sku, q] of items) s.stock[sku + '|' + wh.id] -= q;
     const o = { id: 'PD-' + ++s.seq.order, date: s.today(), t: now - midnight(now), zone: zone.id, wh: wh.id, items, total: orderTotal(items), status: 'en ruta', late: false, source: body.source || 'api' };
+    if (s.mods.blocked[zone.id] > now) o.delayed = true;
     s.add(o);
     s.emit('order', { order: o, from: { x: wh.x, y: wh.y }, to: { x: zone.x, y: zone.y } });
     for (const [sku] of items) {
@@ -449,14 +452,69 @@
     return runJob(s, 'cierre-de-entregas', () => {
       const now = s.clock(), t = now - midnight(now);
       let n = 0;
-      for (const o of s.byDate.get(s.today()) || []) if (o.status === 'en ruta' && t - o.t > (o.source ? 90e3 : 3 * 3600e3)) { o.status = 'entregado'; n++; }
+      for (const o of s.byDate.get(s.today()) || []) if (o.status === 'en ruta' && t - o.t > (o.source ? 90e3 : 3 * 3600e3)) { o.status = 'entregado'; if (o.delayed) o.late = true; n++; }
       return { summary: `${n} entregas cerradas` };
     });
   }
 
   function simulateOrder(s, r) {
-    const z = pickWeighted(r, ZONES, 'w');
-    try { return createOrder(s, { zone: z.id, items: randomItems(r).map(([sku, qty]) => ({ sku, qty })), source: 'simulador' }); } catch (_) { return null; }
+    const now = s.clock();
+    const zs = ZONES.map((z) => ({ id: z.id, w: z.w * (s.mods.boost[z.id] > now ? 6 : 1) }));
+    const z = pickWeighted(r, zs, 'w');
+    let items = randomItems(r);
+    if (s.mods.boost[z.id] > now) items = [['BEB-02', 2 + Math.floor(r() * 4)], ['BEB-04', 4 + Math.floor(r() * 6)]];
+    try { return createOrder(s, { zone: z.id, items: items.map(([sku, qty]) => ({ sku, qty })), source: s.mods.boost[z.id] > now ? 'promo' : 'simulador' }); } catch (_) { return null; }
+  }
+
+  /* ---------- escenarios y monitor en vivo ---------- */
+  const SCENARIOS = {
+    promo: { zone: 'z4', title: 'Promo de bebidas en Microcentro', ms: 45e3 },
+    corte: { zone: 'z7', title: 'Corte de ruta hacia Villa Sol', ms: 45e3 },
+    mayorista: { zone: 'z1', title: 'Pedido mayorista en Puerto', ms: 0 },
+  };
+  function startScenario(s, name, opts = {}) {
+    const sc = SCENARIOS[name];
+    if (!sc) throw new HttpError(400, 'escenario inválido', Object.keys(SCENARIOS));
+    const now = s.clock(), until = now + (opts.ms ?? sc.ms);
+    let order = null;
+    if (name === 'promo') s.mods.boost[sc.zone] = until;
+    if (name === 'corte') s.mods.blocked[sc.zone] = until;
+    if (name === 'mayorista') {
+      // vacía casi todo el stock de yerba del depósito Norte: el job de reposición tiene que reaccionar
+      const k = 'ALM-01|NOR', qty = Math.max(1, Math.min(50, (s.stock[k] || 0) - 3));
+      order = createOrder(s, { zone: sc.zone, items: [{ sku: 'ALM-01', qty }], source: 'mayorista' });
+    }
+    delete s.alerted[`${name === 'corte' ? 'servicio' : 'volumen'}|${sc.zone}`];
+    s.emit('scenario', { name, title: sc.title, zone: sc.zone, until: new Date(until).toISOString() });
+    return { name, title: sc.title, zone: sc.zone, until: new Date(until).toISOString(), order };
+  }
+  function liveWatch(s, { windowMs = 30e3 } = {}) {
+    // monitor de corto plazo: compara la participación de cada zona en los últimos segundos contra su peso habitual
+    const now = s.clock(), t = now - midnight(now), sumW = ZONES.reduce((x, z) => x + z.w, 0);
+    const recent = (s.byDate.get(s.today()) || []).filter((o) => o.source && t - o.t <= windowMs);
+    const out = [];
+    for (const z of ZONES) {
+      const mine = recent.filter((o) => o.zone === z.id);
+      const exp = (recent.length * z.w) / sumW;
+      const delayed = (s.byDate.get(s.today()) || []).filter((o) => o.zone === z.id && o.delayed && t - o.t <= 60e3);
+      const checks = [
+        ['volumen', mine.length >= 5 && mine.length > 2.5 * exp, `Pico de pedidos en ${z.name}: ${mine.length} en ${Math.round(windowMs / 1000)} s (lo normal son ${Math.max(1, Math.round(exp))})`],
+        ['servicio', delayed.length >= 2, `Entregas demoradas en ${z.name}: ${delayed.length} pedidos frenados en la ruta`],
+      ];
+      for (const [kind, hit, message] of checks) {
+        const key = kind + '|' + z.id;
+        if (!hit || (s.alerted[key] && now - s.alerted[key] < 60e3)) continue;
+        s.alerted[key] = now;
+        const a = { id: `live-${key}-${now}`, kind, zone: z.id, zoneName: z.name, message, at: new Date(now).toISOString() };
+        out.push(a); s.emit('alert', { alert: a });
+      }
+    }
+    return out;
+  }
+  // ritmo del simulador: durante una promo entran pedidos tres veces más rápido
+  const simRate = (s) => (Object.values(s.mods.boost).some((u) => u > s.clock()) ? 3 : 1);
+  function watchJob(s) {
+    return runJob(s, 'monitor-en-vivo', () => { const found = liveWatch(s); return { found, summary: found.length ? found.map((a) => a.message).join(' · ') : 'todo normal' }; });
   }
 
   /* ---------- análisis de una serie propia (CSV) ---------- */
@@ -496,6 +554,7 @@
       { method: 'POST', path: '/api/orders', doc: 'Crea un pedido, asigna depósito y descuenta stock', fn: (q, b) => ({ __status: 201, ...createOrder(s, b) }) },
       { method: 'GET', path: '/api/purchase-orders', doc: 'Órdenes de compra generadas por el job de reposición', fn: () => ({ items: s.pos.slice(0, 50) }) },
       { method: 'POST', path: '/api/jobs/reorder', doc: 'Corre ahora el job de reposición automática', fn: () => reorderJob(s, opts) },
+      { method: 'POST', path: '/api/scenarios', doc: 'Dispara un escenario: promo, corte o mayorista', fn: (q, b) => { const r = startScenario(s, b && b.name); if (r.name === 'mayorista') r.reorder = reorderJob(s, opts).result.summary; return { __status: 202, ...r }; } },
       { method: 'GET', path: '/api/jobs', doc: 'Últimas ejecuciones de los jobs programados', fn: () => ({ items: s.jobs.slice(0, 20) }) },
       { method: 'POST', path: '/api/analyze', doc: 'Pronóstico y outliers para tu propia serie en CSV', fn: (q, b) => analyzeCSV(b && b.csv) },
     ];
@@ -521,6 +580,6 @@
     VERSION, CITY, CATEGORIES, WAREHOUSES, ZONES, PRODUCTS, HttpError,
     rng, generate, createStore, createApi, holtWinters, detectVolume, analyzeCSV,
     forecast, anomalies, inventory, kpis, zoneService, createOrder, simulateOrder,
-    reorderJob, receiveJob, anomalyJob, deliveryJob, dstr, addDays,
+    reorderJob, receiveJob, anomalyJob, deliveryJob, dstr, addDays, SCENARIOS, startScenario, liveWatch, watchJob, simRate,
   };
 });

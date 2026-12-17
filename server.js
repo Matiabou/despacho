@@ -69,6 +69,7 @@ const every = (ms, fn) => setInterval(fn, ms).unref();
 every(15 * 60e3, () => E.reorderJob(store));
 every(60e3, () => E.receiveJob(store));
 every(60 * 60e3, () => E.anomalyJob(store));
+every(10e3, () => E.liveWatch(store));
 every(5 * 60e3, () => {
   E.deliveryJob(store);
   tx(() => { for (const o of store.byDate.get(store.today()) || []) if (o.status === 'entregado') saveOrder(o); });
@@ -76,7 +77,7 @@ every(5 * 60e3, () => {
 setTimeout(() => { E.reorderJob(store); E.anomalyJob(store); }, 1000).unref();
 if (SIMULATE) {
   const r = E.rng(Date.now() & 0xffff);
-  const tick = () => { E.simulateOrder(store, r); setTimeout(tick, 4000 + r() * 8000).unref(); };
+  const tick = () => { E.simulateOrder(store, r); setTimeout(tick, (4000 + r() * 8000) / E.simRate(store)).unref(); };
   tick();
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "despacho",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "description": "Backend de operaciones para una distribuidora: API REST, SQLite, jobs programados, pronóstico y alertas. Sin dependencias.",
   "main": "server.js",
   "engines": { "node": ">=22.13" },

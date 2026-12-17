@@ -90,3 +90,32 @@ test('/api/analyze pronostica un CSV propio', () => {
   assert.equal(r.body.forecast.length, 14);
   assert.equal(api.handle({ method: 'POST', path: '/api/analyze', body: { csv: 'a,b\n1,2' } }).status, 422);
 });
+
+test('escenario promo: el monitor en vivo detecta el pico', () => {
+  let now = NOW;
+  const s = E.createStore(E.generate({ seed: 42, now: NOW }), { clock: () => now });
+  const api = E.createApi(s);
+  assert.equal(api.handle({ method: 'POST', path: '/api/scenarios', body: { name: 'promo' } }).status, 202);
+  const r = E.rng(3);
+  let found = [];
+  for (let i = 0; i < 40 && !found.length; i++) { now += 1500; E.simulateOrder(s, r); found = E.liveWatch(s); }
+  assert.ok(found.some((a) => a.kind === 'volumen' && a.zone === 'z4'));
+});
+
+test('escenario corte: los pedidos de la zona llegan tarde', () => {
+  let now = NOW;
+  const s = E.createStore(E.generate({ seed: 42, now: NOW }), { clock: () => now });
+  E.startScenario(s, 'corte');
+  const o = E.createOrder(s, { zone: 'z7', items: [{ sku: 'BEB-01', qty: 1 }] });
+  assert.equal(o.delayed, true);
+  now += 120e3; E.deliveryJob(s);
+  assert.equal(o.late, true);
+});
+
+test('escenario mayorista: dispara una compra al instante', () => {
+  const { api } = fresh();
+  const r = api.handle({ method: 'POST', path: '/api/scenarios', body: { name: 'mayorista' } });
+  assert.equal(r.status, 202);
+  assert.match(r.body.reorder, /órdenes de compra emitidas/);
+  assert.equal(api.handle({ method: 'POST', path: '/api/scenarios', body: { name: 'x' } }).status, 400);
+});

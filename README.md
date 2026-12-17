@@ -12,6 +12,7 @@ Backend completo para una distribuidora ficticia (Bahía Clara: 3 depósitos, 8 
 - **Detección de anomalías**: volumen por zona (residuo contra las 3 semanas previas, sigma robusta por MAD) y nivel de servicio (test binomial sobre entregas tarde).
 - **Reposición automática**: stock de seguridad, punto de pedido y lote económico (EOQ); el job emite órdenes de compra y otro las recibe.
 - **Tiempo real**: stream SSE (`/api/stream`) con cada pedido, compra y ejecución de job.
+- **Escenarios en vivo**: `POST /api/scenarios` dispara una promo, un corte de ruta o un pedido mayorista, y el monitor en vivo los detecta solo en segundos.
 - **Tu propia serie**: `POST /api/analyze` recibe un CSV y devuelve pronóstico y outliers.
 
 ## Cómo correrlo
@@ -20,7 +21,7 @@ Requiere Node 22.13 o superior. No tiene dependencias.
 
 ```bash
 npm start          # arma el tablero y levanta http://localhost:3000
-npm test           # 11 tests con node:test
+npm test           # 14 tests con node:test
 ```
 
 Variables: `PORT` (3000), `DB_FILE` (./despacho.db), `SIMULATE=0` para apagar el simulador de pedidos.
@@ -30,7 +31,8 @@ Variables: `PORT` (3000), `DB_FILE` (./despacho.db), `SIMULATE=0` para apagar el
 ```
 src/engine.js        motor: datos, analítica, jobs y router (corre en Node y en el navegador)
 server.js            HTTP + SQLite (node:sqlite) + jobs programados + SSE
-public/template.html tablero (el build le incrusta el motor)
+public/template.html tablero: HTML y estilos
+public/app.js        tablero: mapa animado, sala de control, gráficos y consola
 scripts/build.js     genera public/index.html y dist/demo.html
 test/                tests del motor y de la API
 ```
@@ -52,6 +54,7 @@ La demo publicada es `dist/demo.html`: el mismo motor corre en el navegador con 
 | GET | /api/purchase-orders | Órdenes de compra |
 | POST | /api/jobs/reorder | Correr la reposición ahora |
 | GET | /api/jobs | Últimas ejecuciones de jobs |
+| POST | /api/scenarios | Escenario en vivo `{ name: promo \| corte \| mayorista }` |
 | POST | /api/analyze | Pronóstico de un CSV propio `{ csv }` |
 | GET | /api/stream | Eventos en tiempo real (SSE) |
 

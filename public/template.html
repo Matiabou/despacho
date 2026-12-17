@@ -69,7 +69,7 @@ nav a:hover{color:var(--ink);background:var(--land2)}
 @media(max-width:600px){#map .lb{font-size:28px;stroke-width:7px}}
 .maplegend{position:absolute;right:16px;bottom:16px;background:color-mix(in srgb,var(--land) 90%,transparent);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;display:grid;gap:4px}
 .maplegend i{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px}
-@media(max-width:900px){.hero .wrap{grid-template-columns:1fr}.mapbox{order:-1;min-height:0;aspect-ratio:1000/840}.legend{border-right:0}.maplegend{display:none}}
+@media(max-width:900px){.hero .wrap{grid-template-columns:1fr}.mapbox{order:-1;min-height:0}.legend{border-right:0}.maplegend{display:none}}
 
 /* secciones */
 section{padding:clamp(48px,7vw,88px) 0;border-bottom:1px solid var(--line)}
@@ -174,6 +174,110 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
 .contact a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #24414d;text-decoration:none;font-weight:600}
 .contact a:hover{border-color:#ff4fa8}
 .small{font-size:13px;color:#9fb3ba;margin-top:24px;flex-basis:100%}
+
+/* ---------- v2: movimiento e interacción ---------- */
+.mapwrap{position:absolute;inset:0}
+#mroutes .route{fill:none;stroke:var(--brown);stroke-width:2;stroke-dasharray:2 7;stroke-linecap:round;opacity:.75;animation:march 1.4s linear infinite}
+#mroutes .route.alt{stroke:var(--mag);opacity:.5}
+#mroutes .route.cut{stroke:var(--mag);stroke-width:3;opacity:1;animation-duration:.5s}
+#sroutes .sroute{fill:none;stroke:color-mix(in srgb,var(--ink) 35%,transparent);stroke-width:1.5;stroke-dasharray:1 6;stroke-linecap:round}
+@keyframes march{to{stroke-dashoffset:-18}}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 2.4s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.wave{animation:wave 6s ease-in-out infinite}
+@keyframes wave{50%{transform:translateX(10px)}}
+.pop{transform-box:fill-box;transform-origin:center;animation:pop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(0);opacity:0}}
+.zone{cursor:pointer;outline:none}
+.zone:hover circle[id^=zc-],.zone:focus-visible circle[id^=zc-]{stroke:var(--mag);stroke-width:4}
+.veh{transition:transform .2s}
+.big .veh{transform:scale(1.5)}
+.supply .veh{transform:scale(1.2)}
+.stuck .veh{animation:shake .25s infinite}
+@keyframes shake{50%{transform:translateY(-1.5px) rotate(-4deg)}}
+#heatmap circle{transition:r 1s ease}
+.ctrl{position:absolute;left:16px;right:16px;top:16px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;background:color-mix(in srgb,var(--land) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px;box-shadow:0 18px 40px -20px rgba(19,36,46,.45);animation:in .7s .4s both}
+.ctrl p{font-size:13px;color:var(--mute);line-height:1.3;max-width:24ch}
+.ctrl-l{display:grid;gap:6px}
+.ctrl-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.speed{display:flex;background:var(--land2);border-radius:10px;padding:3px}
+.speed button{border:0;background:transparent;border-radius:8px;min-width:40px;min-height:34px;font-weight:800;color:var(--mute)}
+.speed button[aria-pressed=true]{background:var(--ink);color:var(--land)}
+.scn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.scn button{display:flex;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;min-height:52px;font-weight:800;transition:transform .15s,border-color .15s,box-shadow .15s}
+.scn button svg{width:22px;height:22px;color:var(--mag);flex:none}
+.scn button small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.scn button:hover:not(:disabled){transform:translateY(-2px);border-color:var(--mag);box-shadow:0 8px 18px -10px var(--mag)}
+.scn button:disabled{opacity:.55;cursor:wait}
+.result{position:absolute;left:0;top:calc(100% + 10px);width:min(380px,100%);box-shadow:0 18px 40px -20px rgba(19,36,46,.45);border:1px solid var(--line);display:none;gap:10px;align-items:flex-start;font-size:14px;border-radius:12px;padding:10px 12px;background:var(--land2)}
+.result.on{display:flex;animation:in .4s}
+.result.done{background:color-mix(in srgb,var(--mag) 12%,var(--card))}
+.result.done>svg{color:var(--mag);width:22px;height:22px;flex:none}
+.result b{display:block}.result p{color:var(--mute);font-size:13px;margin-top:2px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--mag);animation:rot .8s linear infinite;flex:none;margin-top:2px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.zcard{position:absolute;width:260px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 20px 40px -18px rgba(19,36,46,.5);z-index:5;animation:in .3s}
+.zcard .kicker{font-size:13px}.zcard h3{font-size:24px;margin:2px 0 8px}
+.zcard .x{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:50%;border:0;background:var(--land2);font-size:20px;line-height:1}
+.zstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.zstats b{display:block;font-size:17px;font-weight:800}.zstats span{font-size:12px;color:var(--mute);line-height:1.2;display:block}
+.zbars{display:flex;align-items:flex-end;gap:3px;height:56px}
+.zbars i{flex:1;background:var(--brown);border-radius:3px 3px 0 0;min-height:2px;transform-origin:bottom;animation:grow .5s both}
+.zbars i:last-child{background:var(--mag)}
+@keyframes grow{from{transform:scaleY(0)}}
+.zcard small{color:var(--mute);font-size:12px}
+.rate{display:flex;align-items:center;gap:14px;background:var(--land2);border-radius:12px;padding:10px 14px}
+.rate span{font-size:13px;color:var(--mute);display:block}.rate b{font-size:26px;font-weight:800;line-height:1}
+.rate svg{flex:1;height:40px}
+.kpi.foot{grid-column:1/-1;padding:8px 16px}
+.kpi.fl b{animation:fl .9s}
+@keyframes fl{30%{color:var(--mag);transform:translateY(-2px)}}
+.kpi b{display:block}
+.feed li.hot{background:color-mix(in srgb,var(--mag) 12%,var(--land2))}
+.feed li.old{animation:none}
+.legend h1 .w{display:inline-block;animation:up .8s cubic-bezier(.2,.7,.2,1) both}
+.legend h1 .w:nth-child(2){animation-delay:.12s}.legend h1 .w:nth-child(3){animation-delay:.24s}
+@keyframes up{from{opacity:0;transform:translateY(30px)}}
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.on{opacity:1;transform:none}
+.flow .step.rv:nth-child(2){transition-delay:.1s}.flow .step.rv:nth-child(3){transition-delay:.2s}.flow .step.rv:nth-child(4){transition-delay:.3s}.flow .step.rv:nth-child(5){transition-delay:.4s}
+.ln{stroke-dasharray:1;stroke-dashoffset:0}
+.ln.anim{stroke-dashoffset:1;animation:draw 1.6s cubic-bezier(.6,0,.2,1) forwards}
+.ln.fc.anim{animation-delay:1.2s}
+.band.anim,.fit.anim{opacity:0;animation:fade .8s 1.4s forwards}
+@keyframes fade{to{opacity:1}}
+.tip{position:absolute;z-index:3;pointer-events:none;background:var(--ink);color:var(--land);padding:8px 12px;border-radius:10px;font-size:14px;line-height:1.35;white-space:nowrap;box-shadow:0 10px 24px -12px rgba(0,0,0,.5)}
+.tip b{display:block}.tip small{opacity:.75}
+.hov{cursor:crosshair}
+.bar i{transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.prog{grid-column:1/-1;position:relative;height:6px;border-radius:3px;background:color-mix(in srgb,var(--sea) 60%,transparent);margin:10px 0 4px}
+.prog i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--ink);transition:width .5s linear}
+.prog svg{position:absolute;top:-16px;width:18px;height:18px;transition:left .5s linear}
+.pos li{transition:background .4s}
+.pos li.got{opacity:.75}
+.alerts.on .alert{animation:up .6s var(--d,0ms) both}
+.alert.live{border-top-color:var(--mag);background:color-mix(in srgb,var(--mag) 7%,var(--card));animation:in .5s}
+.alert{transition:transform .2s,box-shadow .2s}
+.alert:hover{transform:translateY(-4px);box-shadow:0 16px 30px -18px rgba(19,36,46,.45)}
+.step .ic{transition:background .25s,color .25s,transform .25s}
+.step.hit .ic{background:var(--mag);color:#fff;transform:scale(1.12)}
+.step.hit::before{border-top-color:var(--mag)}
+.ep{transition:border-color .15s,background .15s}.ep:hover{border-color:#ff4fa8}
+.caret{display:inline-block;width:8px;height:16px;background:#ff4fa8;vertical-align:-3px;animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+nav a.on{color:var(--ink);background:var(--land2)}
+.toasts{position:fixed;right:16px;bottom:16px;z-index:50;display:grid;gap:10px;width:min(360px,calc(100vw - 32px))}
+.toast{display:flex;gap:12px;align-items:flex-start;background:var(--deep);color:var(--deepink);border-radius:14px;padding:12px 14px;box-shadow:0 18px 40px -16px rgba(0,0,0,.55);animation:tin .45s cubic-bezier(.3,1.4,.5,1);border-left:4px solid #e6a06b;transition:opacity .4s,transform .4s}
+.toast.hot{border-left-color:#ff4fa8}.toast.warn{border-left-color:#e6a06b}
+.toast.out{opacity:0;transform:translateX(30px)}
+.toast .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#1a3240;flex:none}
+.toast b{display:block;font-size:15px}.toast p{font-size:14px;color:#9fb3ba;line-height:1.35}
+@keyframes tin{from{opacity:0;transform:translateY(20px) scale(.96)}}
+.btn{transition:transform .15s,box-shadow .15s}.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 18px -10px var(--mag)}
+@media(max-width:1100px){.ctrl{grid-template-columns:1fr}.ctrl p{max-width:none}}
+@media(max-width:900px){.mapbox{display:block}.mapwrap{position:relative;aspect-ratio:1000/840}.ctrl{position:relative;left:auto;right:auto;bottom:auto;margin:0;border-radius:0;border-width:1px 0 0;box-shadow:none;animation:none}.scn{grid-template-columns:1fr}.result{position:static;width:auto;box-shadow:none}.zcard{width:min(260px,calc(100% - 24px))}}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.draw,.ln.anim{stroke-dashoffset:0}.band.anim,.fit.anim{opacity:1}}
+
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -196,23 +300,39 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
   <div class="wrap">
     <div class="legend">
       <div class="kicker"><svg class="i"><use href="#i-pin"/></svg>Centro de operaciones · Bahía Clara</div>
-      <h1>El backend de una distribuidora, <em>funcionando en vivo</em></h1>
+      <h1><span class="w">El backend de</span> <span class="w">una distribuidora,</span> <em class="w">funcionando en vivo</em></h1>
       <p class="lead">Entran pedidos, se descuenta stock, las compras se emiten solas y salta una alerta cuando algo se sale de lo normal.</p>
       <div class="kpis" id="kpis" aria-live="polite">
         <div class="kpi"><span>Pedidos hoy</span><b>…</b></div><div class="kpi"><span>Facturación hoy</span><b>…</b></div>
         <div class="kpi"><span>Entregas a tiempo, 7 días</span><b>…</b></div><div class="kpi"><span>SKUs en alerta</span><b>…</b></div>
       </div>
+      <div class="rate"><div><span>Pedidos en el último minuto</span><b id="rate-n">0</b></div><svg id="rate" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"></svg></div>
       <div>
         <h3 style="font-size:15px;margin-bottom:8px">Últimos eventos</h3>
         <ul class="feed" id="feed"><li><span class="t">Arrancando el motor…</span></li></ul>
       </div>
     </div>
     <div class="mapbox">
+      <div class="mapwrap" id="mapwrap">
       <svg id="map" viewBox="0 -110 1000 840" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de Bahía Clara con tres depósitos, ocho zonas de entrega y los pedidos viajando en tiempo real"></svg>
       <div class="maplegend">
         <div><i style="background:var(--ink)"></i>Depósito</div>
         <div><i style="background:var(--brown);border-radius:50%"></i>Zona de entrega</div>
-        <div><i style="background:var(--mag);border-radius:50%"></i>Pedido en camino</div>
+        <div><i style="background:var(--mag);border-radius:3px"></i>Pedido en camino</div>
+        <div><i style="background:var(--sea);border:1px solid var(--ink);border-radius:3px"></i>Compra a proveedor</div>
+        <div><small>Tocá una zona para ver su ficha</small></div>
+      </div>
+      <div class="zcard" id="zcard" hidden></div>
+      </div>
+      <div class="ctrl" id="ctrl">
+        <div class="ctrl-l"><div class="ctrl-h"><b>Sala de control</b><div class="speed" id="speed" role="group" aria-label="Velocidad del simulador"><button data-sp="1" aria-pressed="true">1×</button><button data-sp="3" aria-pressed="false">3×</button><button data-sp="8" aria-pressed="false">8×</button></div></div>
+        <p>Provocá algo y mirá cómo reacciona el backend solo.</p></div>
+        <div class="scn" id="scn">
+          <button data-sc="promo"><svg class="i"><use href="#i-bolt"/></svg><span>Lanzar una promo<small>Microcentro se llena de pedidos</small></span></button>
+          <button data-sc="corte"><svg class="i"><use href="#i-alert"/></svg><span>Cortar una ruta<small>Los camiones a Villa Sol se frenan</small></span></button>
+          <button data-sc="mayorista"><svg class="i"><use href="#i-box"/></svg><span>Pedido mayorista<small>Se llevan casi toda la yerba</small></span></button>
+        </div>
+        <div class="result" id="sc-result" aria-live="polite"></div>
       </div>
     </div>
   </div>
@@ -225,7 +345,7 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
       <div class="chips" id="cats" role="group" aria-label="Categoría"></div>
     </div>
     <div class="grid2">
-      <div class="panel"><svg class="chart" id="fc-chart" role="img" aria-label="Facturación diaria real y pronóstico de 14 días"></svg></div>
+      <div class="panel" style="position:relative"><div class="tip" id="fc-tip" hidden></div><svg class="chart" id="fc-chart" role="img" aria-label="Facturación diaria real y pronóstico de 14 días"></svg></div>
       <div class="facts" id="fc-facts"></div>
     </div>
   </div>
@@ -253,7 +373,7 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
         <li>Stock de seguridad = 1,65 × desvío × √(días de entrega), para cubrir el 95% de los días.</li>
         <li>Punto de pedido = demanda diaria × días de entrega + stock de seguridad. Por debajo, el job emite una orden.</li>
         <li>Cantidad = lote económico (EOQ) con costo de pedido de US$ 45 y costo de mantener del 25% anual.</li>
-        <li>En el servidor el job corre cada 15 minutos; en esta demo, cada 20 segundos, y las compras llegan en 40.</li>
+        <li>En el servidor el job corre cada 15 minutos; en esta demo, cada 20 segundos, y las compras llegan en 40. Las ves salir del puerto en el mapa.</li>
       </ul>
     </details>
   </div>
@@ -301,7 +421,7 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
           <label>Cantidad<input id="f-qty" type="number" min="1" max="50" value="3" inputmode="numeric"></label>
           <button class="btn" type="submit"><svg class="i"><use href="#i-truck"/></svg>Crear pedido</button>
         </form>
-        <p class="note">Mandá cantidad 0 o 60 para ver cómo responde la validación (422).</p>
+        <p class="note">Mandá cantidad 0 o 60 para ver cómo responde la validación (422). Cada llamada recorre el diagrama de arquitectura de abajo.</p>
       </div>
     </div>
   </div>
@@ -317,8 +437,8 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
       <div class="step"><div class="ic"><svg class="i"><use href="#i-truck"/></svg></div><h3>Pedidos</h3><p>Entran por POST /api/orders, se validan y se asignan al depósito con stock más cercano.</p></div>
       <div class="step"><div class="ic"><svg class="i"><use href="#i-db"/></svg></div><h3>SQLite</h3><p>Pedidos, stock, compras y ejecuciones de jobs, en una base con WAL y transacciones.</p></div>
       <div class="step"><div class="ic"><svg class="i"><use href="#i-cog"/></svg></div><h3>Jobs programados</h3><p>Reposición, recepción de compras, cierre de entregas y detección de anomalías.</p></div>
-      <div class="step"><div class="ic"><svg class="i"><use href="#i-code"/></svg></div><h3>API + tiempo real</h3><p>12 endpoints REST con errores claros, y un stream SSE que empuja cada evento.</p></div>
-      <div class="step"><div class="ic"><svg class="i"><use href="#i-chart"/></svg></div><h3>Tablero</h3><p>Esta página: consume la API y se redibuja con cada evento.</p></div>
+      <div class="step"><div class="ic"><svg class="i"><use href="#i-code"/></svg></div><h3>API + tiempo real</h3><p>13 endpoints REST con errores claros, y un stream SSE que empuja cada evento.</p></div>
+      <div class="step"><div class="ic"><svg class="i"><use href="#i-chart"/></svg></div><h3>Tablero</h3><p>Esta página: consume la API y se redibuja con cada evento. Mirá cómo se encienden los pasos.</p></div>
     </div>
     <div class="stats" id="stats"></div>
     <div class="grid2">
@@ -354,6 +474,7 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
     <p class="small">Bahía Clara y su distribuidora son ficticias: los datos se generan con una semilla fija (75 días de historia) y el simulador agrega pedidos mientras mirás.</p>
   </div>
 </footer>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -376,345 +497,7 @@ footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
 </svg>
 
 <script>/*__ENGINE__*/</script>
-<script>
-{
-const $ = (id) => document.getElementById(id);
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const nf0 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
-const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
-const usd = (v) => 'US$ ' + nf0.format(v);
-const usd2 = (v) => 'US$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
-const pd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const dm = (s) => pd(s).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
-const hm = (iso) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const icon = (n, cls = 'i') => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
-const E = window.Despacho;
-const REMOTE = window.DESPACHO_REMOTE === true;
-const WH = Object.fromEntries(E.WAREHOUSES.map((w) => [w.id, w]));
-const ZN = Object.fromEntries(E.ZONES.map((z) => [z.id, z]));
-const PR = Object.fromEntries(E.PRODUCTS.map((p) => [p.sku, p]));
-
-/* ---------- transporte: servidor real o motor local ---------- */
-let local = null;
-const listeners = [];
-function boot() {
-  if (REMOTE) {
-    const es = new EventSource('/api/stream');
-    es.onmessage = (m) => { try { const e = JSON.parse(m.data); listeners.forEach((f) => f(e)); } catch (_) {} };
-    return;
-  }
-  const data = E.generate({ seed: 42 });
-  const store = E.createStore(data);
-  const api = E.createApi(store, { leadMs: 40000 });
-  local = { store, api };
-  store.on((e) => listeners.forEach((f) => f(JSON.parse(JSON.stringify(e)))));
-  const r = E.rng(Date.now() & 0xffff);
-  const tick = () => { E.simulateOrder(store, r); setTimeout(tick, 900 + r() * 1600); };
-  setTimeout(tick, 600);
-  setTimeout(() => E.reorderJob(store, { leadMs: 40000 }), 2500);
-  setInterval(() => E.reorderJob(store, { leadMs: 40000 }), 20000);
-  setInterval(() => E.receiveJob(store), 5000);
-  setInterval(() => E.deliveryJob(store), 12000);
-  setInterval(() => E.anomalyJob(store), 60000);
-  setTimeout(() => E.anomalyJob(store), 1200);
-}
-async function call(method, path, body) {
-  const t0 = performance.now();
-  if (REMOTE) {
-    const res = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    return { status: res.status, body: await res.json(), ms: performance.now() - t0 };
-  }
-  const [p, qs] = path.split('?');
-  const out = local.api.handle({ method, path: p, query: Object.fromEntries(new URLSearchParams(qs || '')), body: body ? JSON.parse(JSON.stringify(body)) : undefined });
-  return { status: out.status, body: JSON.parse(JSON.stringify(out.body)), ms: performance.now() - t0 };
-}
-const get = async (p) => (await call('GET', p)).body;
-
-/* ---------- mapa ---------- */
-const NS = 'http://www.w3.org/2000/svg';
-const map = $('map');
-const X = (x) => x * 1000, Y = (y) => y * 620;
-const routeD = (a, b) => { const mx = (X(a.x) + X(b.x)) / 2 + (Y(b.y) - Y(a.y)) * 0.18, my = (Y(a.y) + Y(b.y)) / 2 - (X(b.x) - X(a.x)) * 0.18; return `M${X(a.x)},${Y(a.y)} Q${mx},${my} ${X(b.x)},${Y(b.y)}`; };
-function drawMap() {
-  const land = 'M-900,-700 H905 L905,-20 C880,60 930,120 900,190 C870,250 920,300 935,350 C950,420 890,470 905,540 C912,580 890,610 880,640 L880,1400 H-900 Z';
-  const contours = [[360, 96, 60, 34], [360, 96, 105, 60], [360, 96, 150, 88], [170, 390, 55, 40], [170, 390, 100, 70]];
-  const streets = [];
-  for (let i = -10; i < 13; i++) streets.push(`M${i * 80},-700 V1400`);
-  for (let i = -8; i < 17; i++) streets.push(`M-900,${i * 80} H1000`);
-  const routes = E.ZONES.map((z) => `<path id="r-${z.wh}-${z.id}" d="${routeD(WH[z.wh], z)}" fill="none" stroke="var(--brown)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".75"/>`).join('');
-  map.innerHTML = `
-    <defs><clipPath id="landclip"><path d="${land}"/></clipPath></defs>
-    <rect x="-900" y="-700" width="2800" height="2100" fill="var(--sea)"/>
-    ${[40, 80, 120].map((o) => `<path d="${land}" transform="translate(${o} 0)" fill="none" stroke="color-mix(in srgb,var(--ink) 10%,transparent)" stroke-width="1.2"/>`).join('')}
-    <ellipse cx="965" cy="300" rx="26" ry="14" fill="var(--land)" stroke="var(--brown)" stroke-width="1"/>
-    <path d="${land}" fill="var(--land)" stroke="var(--brown)" stroke-width="2"/>
-    <g clip-path="url(#landclip)" stroke="color-mix(in srgb,var(--ink) 7%,transparent)" stroke-width="1">${streets.map((d) => `<path d="${d}"/>`).join('')}</g>
-    <g fill="none" stroke="var(--brown)" stroke-width="1.2" opacity=".55">${contours.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`).join('')}</g>
-    <path d="M520,-700 L520,-10 C540,120 470,200 520,320 C560,420 500,520 540,640 L540,1400" fill="none" stroke="var(--sea)" stroke-width="9" clip-path="url(#landclip)"/>
-    <g id="mroutes">${routes}</g>
-    <g id="mzones">${E.ZONES.map((z) => `<g transform="translate(${X(z.x)} ${Y(z.y)})"><circle id="zc-${z.id}" r="14" fill="color-mix(in srgb,var(--brown) 22%,var(--land))" stroke="var(--brown)" stroke-width="2"/><text class="lb" y="34" text-anchor="middle" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="5">${esc(z.name)}</text><text id="zt-${z.id}" y="5" text-anchor="middle" font-size="12" font-weight="800" fill="var(--ink)"></text></g>`).join('')}</g>
-    <g id="mwh">${E.WAREHOUSES.map((w) => `<g transform="translate(${X(w.x)} ${Y(w.y)})"><rect x="-15" y="-15" width="30" height="30" rx="5" fill="var(--ink)"/><path d="M-7 3h14M-7 -3h14" stroke="var(--land)" stroke-width="2.5"/><text class="lb" x="22" y="6" font-weight="800" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="5">${esc(w.name)}</text></g>`).join('')}</g>
-    <g id="trips"></g>
-    <g transform="translate(960 -50)" fill="none" stroke="var(--ink)" stroke-width="1.5"><circle r="22"/><path d="M0 -30 L6 0 L0 30 L-6 0 Z" fill="var(--ink)"/><text y="-36" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)" stroke="none">N</text></g>
-    <g transform="translate(40 700)" font-size="12" fill="var(--ink)"><path d="M0 0h120" stroke="var(--ink)" stroke-width="3"/><path d="M0 0h60" stroke="var(--land)" stroke-width="3"/><text y="-8">0</text><text x="112" y="-8">2 km</text></g>`;
-}
-const todayCount = {};
-function trip(e) {
-  const g = $('trips'), o = e.order;
-  let path = document.getElementById(`r-${o.wh}-${o.zone}`);
-  if (!path) {
-    path = document.createElementNS(NS, 'path');
-    path.id = `r-${o.wh}-${o.zone}`;
-    path.setAttribute('d', routeD(WH[o.wh], ZN[o.zone]));
-    path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'var(--mag)'); path.setAttribute('stroke-width', '1.5'); path.setAttribute('stroke-dasharray', '2 7'); path.setAttribute('opacity', '.6');
-    $('mroutes').appendChild(path);
-  }
-  todayCount[o.zone] = (todayCount[o.zone] || 0) + 1;
-  const len = path.getTotalLength();
-  const dot = document.createElementNS(NS, 'circle');
-  dot.setAttribute('r', o.source === 'api' ? 9 : 6); dot.setAttribute('fill', 'var(--mag)'); dot.setAttribute('stroke', 'var(--land)'); dot.setAttribute('stroke-width', '2');
-  g.appendChild(dot);
-  const dur = 2400, t0 = performance.now();
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const step = (now) => {
-    const k = reduce ? 1 : Math.min(1, (now - t0) / dur);
-    const ease = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
-    const p = path.getPointAtLength(len * ease);
-    dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
-    if (k < 1) requestAnimationFrame(step);
-    else { dot.remove(); ping(o.zone); }
-  };
-  requestAnimationFrame(step);
-}
-function ping(zone) {
-  const z = ZN[zone];
-  const c = document.createElementNS(NS, 'circle');
-  c.setAttribute('cx', X(z.x)); c.setAttribute('cy', Y(z.y)); c.setAttribute('r', 14); c.setAttribute('fill', 'none'); c.setAttribute('stroke', 'var(--mag)'); c.setAttribute('stroke-width', 3);
-  $('trips').appendChild(c);
-  c.animate([{ r: 14, opacity: 1 }, { r: 40, opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => c.remove();
-  const n = todayCount[zone] || 0;
-  const t = $('zt-' + zone); if (t) t.textContent = n || '';
-  const zc = $('zc-' + zone); if (zc) zc.setAttribute('r', Math.min(26, 13 + Math.sqrt(n)));
-}
-
-/* ---------- KPIs y feed ---------- */
-function delta(v, unit = '%') {
-  if (v == null) return '';
-  const up = v >= 0;
-  return `<span class="delta ${up ? 'up' : 'down'}">${icon(up ? 'up' : 'down')}${up ? '+' : ''}${nf1.format(v)}${unit}</span>`;
-}
-async function loadKpis() {
-  const k = await get('/api/kpis');
-  const crit = k.stockAlerts.critical + k.stockAlerts.reorder;
-  $('kpis').innerHTML = [
-    ['Pedidos hoy', nf0.format(k.orders.value), delta(k.orders.changePct)],
-    ['Facturación hoy', usd(k.revenue.value), delta(k.revenue.changePct)],
-    ['Entregas a tiempo, 7 días', nf1.format(k.onTimeRate7d.value) + '%', delta(k.onTimeRate7d.changePts, ' pts')],
-    ['SKUs en alerta', nf0.format(crit), `<span class="delta">${nf0.format(k.stockAlerts.openPOs)} compras en camino</span>`],
-  ].map(([l, v, d]) => `<div class="kpi"><span>${esc(l)}</span><b>${esc(v)}</b>${d}</div>`).join('') +
-  `<div class="kpi" style="grid-column:1/-1;padding:8px 16px"><span>Contra el ${esc(dm(k.comparedWith.slice(0, 10)))} a la misma hora · ${nf0.format(k.inRoute)} pedidos en ruta ahora</span></div>`;
-}
-const feedItems = [];
-function feed(icn, text, ts) {
-  feedItems.unshift({ icn, text, ts });
-  feedItems.length = Math.min(feedItems.length, 5);
-  $('feed').innerHTML = feedItems.map((f) => `<li>${icon(f.icn)}<span class="t">${esc(f.text)}</span><small>${esc(hm(f.ts))}</small></li>`).join('');
-}
-
-/* ---------- pronóstico ---------- */
-function drawChart(svg, d) {
-  const w = svg.clientWidth || 600, h = svg.clientHeight || 300;
-  const m = { l: 56, r: 26, t: 14, b: 28 };
-  const pts = [...d.history.map((p) => ({ date: p.date, v: p.value, f: p.fitted })), ...d.forecast.map((p) => ({ date: p.date, fc: p.value, lo: p.lo, hi: p.hi }))];
-  const max = Math.max(...pts.map((p) => Math.max(p.v ?? 0, p.hi ?? 0))) * 1.08 || 1;
-  const x = (i) => m.l + (i / (pts.length - 1)) * (w - m.l - m.r);
-  const y = (v) => h - m.b - (v / max) * (h - m.t - m.b);
-  const n = d.history.length;
-  const line = (arr, key, off = 0) => arr.map((p, i) => (p[key] == null ? null : `${x(i + off)},${y(p[key])}`)).filter(Boolean).join(' ');
-  const fc = pts.slice(n - 1).map((p, i) => ({ ...p, fc: i === 0 ? p.v : p.fc, lo: i === 0 ? p.v : p.lo, hi: i === 0 ? p.v : p.hi }));
-  const band = fc.map((p, i) => `${x(n - 1 + i)},${y(p.hi)}`).join(' ') + ' ' + fc.map((p, i) => `${x(n - 1 + i)},${y(p.lo)}`).reverse().join(' ');
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => max * k);
-  const every = w < 520 ? 14 : 7;
-  const xl = pts.map((p, i) => ({ p, i })).filter(({ i }) => (pts.length - 1 - i) % every === 0);
-  const fmt = max > 5000 ? (v) => nf0.format(v / 1000) + ' k' : (v) => nf0.format(v);
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.innerHTML = `
-    ${ticks.map((t) => `<line x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(t)}</text>`).join('')}
-    <rect x="${x(n - 1)}" y="${m.t}" width="${w - m.r - x(n - 1)}" height="${h - m.t - m.b}" fill="color-mix(in srgb,var(--mag) 5%,transparent)"/>
-    <text x="${x(n - 1) + 8}" y="${m.t + 14}" font-size="13" font-weight="700" fill="var(--mag)">Pronóstico</text>
-    <polygon points="${band}" fill="color-mix(in srgb,var(--mag) 16%,transparent)"/>
-    ${d.history.some((p) => p.fitted != null) ? `<polyline points="${line(d.history, 'fitted')}" fill="none" stroke="var(--brown)" stroke-width="1.5" stroke-dasharray="4 4"/>` : ''}
-    <polyline points="${line(d.history, 'value')}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
-    <polyline points="${fc.map((p, i) => `${x(n - 1 + i)},${y(p.fc)}`).join(' ')}" fill="none" stroke="var(--mag)" stroke-width="2.6" stroke-linejoin="round"/>
-    ${(d.anomalies || []).map((a) => { const i = d.history.findIndex((p) => p.date === a.date); return i < 0 ? '' : `<circle cx="${x(i)}" cy="${y(a.value)}" r="6" fill="none" stroke="var(--mag)" stroke-width="2.5"/>`; }).join('')}
-    ${xl.map(({ p, i }) => `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(dm(p.date))}</text>`).join('')}`;
-}
-let fcData = null, fcCat = '';
-async function loadForecast() {
-  fcData = await get('/api/forecast' + (fcCat ? '?cat=' + fcCat : ''));
-  const ch = ((fcData.next7 - fcData.last7) / fcData.last7) * 100;
-  const catName = fcCat ? E.CATEGORIES.find((c) => c.id === fcCat).name.toLowerCase() : '';
-  $('fc-title').textContent = `La semana que viene se esperan ${usd(fcData.next7)}${catName ? ' en ' + catName : ''}, ${ch >= 0 ? '+' : ''}${nf1.format(ch)}% contra esta`;
-  const peak = fcData.forecast.slice(0, 7).reduce((a, b) => (b.value > a.value ? b : a));
-  $('fc-facts').innerHTML = `
-    <div class="fact"><b>${nf1.format(fcData.model.mape)}%</b><span>Error medio del modelo (MAPE) en los días que ya pasaron</span></div>
-    <div class="fact"><b>${esc(pd(peak.date).toLocaleDateString('es-AR', { weekday: 'long' }))}</b><span>Día más fuerte de la semana que viene, con ${usd(peak.value)} esperados</span></div>
-    <div class="fact"><b>±${usd(fcData.forecast[6].hi - fcData.forecast[6].value)}</b><span>Margen al 95% a 7 días; se abre a medida que el horizonte se aleja</span></div>
-    <details><summary>Cómo se calcula</summary><p>${esc(fcData.model.method)} con estacionalidad de ${fcData.model.season} días (α ${fcData.model.alpha}, β ${fcData.model.beta}, γ ${fcData.model.gamma}). La línea punteada marrón es lo que el modelo esperaba cada día; la negra, lo que pasó.</p></details>`;
-  drawChart($('fc-chart'), fcData);
-}
-$('cats').innerHTML = [{ id: '', name: 'Todas' }, ...E.CATEGORIES].map((c) => `<button class="chip" data-cat="${c.id}" aria-pressed="${c.id === ''}">${esc(c.name)}</button>`).join('');
-$('cats').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  fcCat = b.dataset.cat;
-  for (const x of $('cats').children) x.setAttribute('aria-pressed', x === b);
-  loadForecast();
-});
-
-/* ---------- stock ---------- */
-const pill = (s) => `<span class="pill ${s === 'crítico' ? 'p-crit' : s === 'reponer' ? 'p-rep' : 'p-ok'}">${esc(s)}</span>`;
-async function loadStock() {
-  const inv = await get('/api/inventory');
-  const pos = await get('/api/purchase-orders');
-  const bad = inv.items.filter((r) => r.status !== 'ok');
-  const open = pos.items.filter((p) => p.status === 'en camino').length;
-  $('st-title').textContent = bad.length ? `${bad.length} productos por debajo del punto de pedido; ${open} compras ya en camino` : 'Todo el stock está por encima del punto de pedido';
-  const rows = (bad.length ? bad : inv.items).slice(0, 10);
-  $('st-table').tBodies[0].innerHTML = rows.map((r) => {
-    const max = Math.max(r.reorderPoint * 1.6, r.stock, 1);
-    return `<tr><td><b>${esc(r.name)}</b><br><small style="color:var(--mute)">${esc(r.sku)} · ${nf1.format(r.dailyDemand)} u/día</small></td><td>${esc(WH[r.wh].name.replace('Depósito ', ''))}</td>
-    <td><div class="bar" title="${r.stock} unidades, punto de pedido ${r.reorderPoint}"><i style="width:${(r.stock / max) * 100}%;background:${r.status === 'crítico' ? 'var(--mag)' : 'var(--brown)'}"></i><u style="left:${(r.reorderPoint / max) * 100}%"></u></div><small style="color:var(--mute)">${nf0.format(r.stock)} de ${nf0.format(r.reorderPoint)}</small></td>
-    <td>${r.coverDays == null ? '–' : nf1.format(r.coverDays) + ' días'}</td><td>${pill(r.status)}${r.openPO ? `<br><small style="color:var(--mute)">${esc(r.openPO)}</small>` : ''}</td></tr>`;
-  }).join('');
-  $('pos').innerHTML = pos.items.length ? pos.items.slice(0, 12).map((p) => `<li>${icon(p.status === 'recibida' ? 'check' : 'truck')}<b>${esc(p.id)} · ${esc(p.name)}</b><span class="pill ${p.status === 'recibida' ? 'p-ok' : 'p-way'}">${esc(p.status)}</span>
-    <small>${nf0.format(p.qty)} u a ${esc(WH[p.wh].name)} · ${usd(p.cost)} · ${esc(p.reason)}</small><small>${p.status === 'recibida' ? 'llegó ' + esc(hm(p.receivedAt)) : 'llega ' + esc(hm(p.eta))}</small></li>`).join('') : '<li class="empty">El job todavía no emitió órdenes.</li>';
-}
-$('run-reorder').addEventListener('click', async () => {
-  const b = $('run-reorder'); b.disabled = true;
-  const r = await call('POST', '/api/jobs/reorder');
-  show('POST', '/api/jobs/reorder', r);
-  b.disabled = false;
-  b.lastChild.textContent = r.body.result && r.body.result.created.length ? `Emitió ${r.body.result.created.length} órdenes` : 'Sin faltantes nuevos';
-  setTimeout(() => { b.lastChild.textContent = 'Correr el job ahora'; }, 3000);
-  loadStock(); loadKpis();
-});
-
-/* ---------- alertas ---------- */
-const spark = (vals) => {
-  const max = Math.max(...vals, 1), w = 240, h = 44;
-  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * (w - 8) + 4},${h - 4 - (v / max) * (h - 10)}`);
-  const last = pts[pts.length - 1].split(',');
-  return `<svg class="sp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts.join(' ')}" fill="none" stroke="var(--mute)" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--mag)"/></svg>`;
-};
-async function loadAlerts() {
-  const a = await get('/api/anomalies?days=30');
-  $('an-title').textContent = `${a.count} anomalías en los últimos 30 días`;
-  $('alerts').innerHTML = a.items.map((x) => `<article class="alert ${esc(x.severity)}"><div class="ah"><span class="ic">${icon(x.kind === 'servicio' ? 'clock' : x.direction === 'alza' ? 'up' : 'down')}</span><span>${esc(dm(x.date))} · ${esc(x.kind)} · severidad ${esc(x.severity)}</span></div>
-    <p>${esc(x.message)}</p>${spark(x.spark)}<small style="color:var(--mute)">${x.kind === 'servicio' ? 'Entregas tarde (%) en las dos semanas previas' : 'Pedidos por día en las dos semanas previas'} · z = ${nf1.format(x.z)}</small></article>`).join('');
-  const zs = await get('/api/zones');
-  $('zones').innerHTML = zs.items.map((z) => `<div class="zrow"><span>${esc(z.name)}</span><div class="bar"><i style="width:${Math.max(0, (z.onTimeRate - 80) / 20) * 100}%;background:${z.onTimeRate < 90 ? 'var(--mag)' : 'var(--ink)'}"></i></div><b>${nf1.format(z.onTimeRate)}%</b></div>`).join('') +
-    '<small style="color:var(--mute)">La barra arranca en 80%. En fucsia, las zonas por debajo de 90%.</small>';
-}
-
-/* ---------- consola de la API ---------- */
-const ROUTES = E.createApi(E.createStore({ meta: {}, orders: [], stock: {} })).routes;
-const examples = { '/api/forecast': '/api/forecast?cat=beb&horizon=7', '/api/inventory': '/api/inventory?status=crítico', '/api/orders': '/api/orders?limit=5', '/api/anomalies': '/api/anomalies?days=14' };
-const bodies = { '/api/orders': { zone: 'z4', items: [{ sku: 'BEB-02', qty: 2 }, { sku: 'ALM-01', qty: 1 }] }, '/api/analyze': { csv: '2026-11-01,120\n2026-11-02,135\n…' } };
-$('eps').innerHTML = ROUTES.map((r, i) => `<button class="ep" data-i="${i}" aria-pressed="${i === 0}"><span class="m ${r.method}">${r.method}</span><code>${esc(r.path)}</code><small>${esc(r.doc)}</small></button>`).join('');
-function hl(json) {
-  return esc(json).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)/g, (m, s, colon, b, n) => s ? `<span class="${colon ? 'j-k' : 'j-s'}">${s}</span>${colon || ''}` : b ? `<span class="j-b">${b}</span>` : `<span class="j-n">${n}</span>`);
-}
-function show(method, path, r, body) {
-  $('c-m').className = 'm ' + method; $('c-m').style.padding = '3px 8px'; $('c-m').textContent = method;
-  $('c-path').textContent = path;
-  $('c-st').textContent = r.status; $('c-st').className = 'st s' + String(r.status)[0];
-  $('c-ms').textContent = `${nf1.format(r.ms)} ms ${REMOTE ? '' : 'en tu navegador'}`;
-  let txt = JSON.stringify(r.body, null, 2);
-  if (txt.length > 60000) txt = txt.slice(0, 60000) + '\n…';
-  $('c-out').innerHTML = hl(txt);
-  const host = REMOTE ? location.origin : 'http://localhost:3000';
-  $('c-curl').textContent = `curl ${method === 'POST' ? '-X POST -H "content-type: application/json" ' : ''}${body ? `-d '${JSON.stringify(body)}' ` : ''}"${host}${encodeURI(path).replace(/%25/g, '%')}"`;
-}
-$('eps').addEventListener('click', async (e) => {
-  const b = e.target.closest('.ep'); if (!b) return;
-  for (const x of $('eps').children) x.setAttribute('aria-pressed', x === b);
-  const r = ROUTES[+b.dataset.i];
-  const path = examples[r.path] && r.method === 'GET' ? examples[r.path] : r.path;
-  let body = r.method === 'POST' ? bodies[r.path] : undefined;
-  if (r.path === '/api/analyze') body = { csv: sampleCSV() };
-  const res = await call(r.method, path, body);
-  show(r.method, path, res, r.path === '/api/analyze' ? { csv: '…' } : body);
-});
-$('c-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('c-curl').textContent); $('c-copy').textContent = 'Copiado'; } catch (_) { $('c-copy').textContent = 'No se pudo'; } setTimeout(() => { $('c-copy').textContent = 'Copiar'; }, 1600); });
-$('f-zone').innerHTML = E.ZONES.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('');
-$('f-sku').innerHTML = E.PRODUCTS.map((p) => `<option value="${p.sku}">${esc(p.name)}</option>`).join('');
-$('order-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const body = { zone: $('f-zone').value, items: [{ sku: $('f-sku').value, qty: Number($('f-qty').value) }] };
-  const r = await call('POST', '/api/orders', body);
-  show('POST', '/api/orders', r, body);
-  for (const x of $('eps').children) x.setAttribute('aria-pressed', ROUTES[+x.dataset.i].method === 'POST' && ROUTES[+x.dataset.i].path === '/api/orders');
-});
-
-/* ---------- arquitectura, jobs y CSV ---------- */
-async function loadJobs() {
-  const j = await get('/api/jobs');
-  $('jobs').tBodies[0].innerHTML = j.items.slice(0, 8).map((r) => `<tr><td>${esc(r.job)}</td><td>${esc(hm(r.at))}</td><td>${r.ms < 1 ? '< 1' : nf1.format(r.ms)} ms</td><td>${r.ok ? '' : '<span class="pill p-crit">error</span> '}${esc(r.summary || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Esperando la primera ejecución…</td></tr>';
-}
-async function loadStats() {
-  const h = await get('/api/health');
-  $('stats').innerHTML = [
-    [nf0.format(h.orders), 'pedidos en la base'], [String(ROUTES.length), 'endpoints REST + 1 stream'], ['0', 'dependencias externas'], ['4', 'jobs programados'], [h.version, 'versión del motor'],
-  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
-}
-function sampleCSV() {
-  const r = E.rng(7), out = ['fecha,ventas'];
-  const base = new Date(); base.setDate(base.getDate() - 70);
-  for (let i = 0; i < 70; i++) {
-    const d = new Date(base); d.setDate(base.getDate() + i);
-    let v = 900 + i * 6 + [ -180, 40, 60, 80, 120, 260, 90 ][d.getDay()] + (r() - 0.5) * 120;
-    if (i === 52) v *= 1.9;
-    out.push(`${E.dstr(d)},${Math.round(v)}`);
-  }
-  return out.join('\n');
-}
-$('csv-sample').addEventListener('click', () => { $('csv').value = sampleCSV(); $('csv').dispatchEvent(new Event('input', { bubbles: true })); });
-$('csv-run').addEventListener('click', async () => {
-  const r = await call('POST', '/api/analyze', { csv: $('csv').value });
-  const c = $('csv-chart');
-  if (r.status !== 200) { $('csv-msg').textContent = `${r.status}: ${r.body.error}`; c.style.display = 'none'; return; }
-  const sum = r.body.forecast.slice(0, 7).reduce((a, f) => a + f.value, 0);
-  $('csv-msg').textContent = `${r.body.rows} filas leídas. Próximos 7 días: ${nf0.format(sum)} en total. Error medio ${nf1.format(r.body.model.mape)}%. ${r.body.anomalies.length ? `Valores fuera de lo normal: ${r.body.anomalies.map((a) => dm(a.date)).join(', ')}.` : 'Sin valores fuera de lo normal.'}`;
-  c.style.display = 'block';
-  drawChart(c, r.body);
-});
-
-/* ---------- arranque ---------- */
-let pending = null;
-const soon = (fn, ms = 700) => { if (!pending) pending = setTimeout(() => { pending = null; fn(); }, ms); };
-const refresh = () => { loadKpis(); loadStock(); loadJobs(); };
-listeners.push((e) => {
-  if (e.type === 'order') { trip(e); feed('cart', `${e.order.id} · ${ZN[e.order.zone].name} · ${usd2(e.order.total)}`, new Date(e.ts).toISOString()); soon(refresh); }
-  else if (e.type === 'po') { feed(e.po.status === 'recibida' ? 'check' : 'truck', e.po.status === 'recibida' ? `Llegó ${e.po.id}: ${e.po.qty} u de ${e.po.name}` : `Compra ${e.po.id}: ${e.po.qty} u de ${e.po.name}`, new Date(e.ts).toISOString()); soon(refresh); }
-  else if (e.type === 'stock') feed('alert', e.message, new Date(e.ts).toISOString());
-  else if (e.type === 'job') soon(refresh);
-});
-drawMap();
-boot();
-(async () => {
-  const dayOrders = REMOTE ? [] : local.store.byDate.get(E.dstr(new Date())) || [];
-  for (const o of dayOrders) todayCount[o.zone] = (todayCount[o.zone] || 0) + 1;
-  for (const z of E.ZONES) ping(z.id);
-  await Promise.all([loadKpis(), loadForecast(), loadStock(), loadAlerts(), loadJobs(), loadStats()]);
-  $('api-mode').textContent = REMOTE ? 'Conectado al servidor Node: cada respuesta sale de SQLite.' : 'Responde el mismo motor del servidor, corriendo en tu navegador. Con node server.js responde desde SQLite.';
-  $('eps').children[1].click();
-})();
-const fcRO = new ResizeObserver(() => fcData && drawChart($('fc-chart'), fcData));
-fcRO.observe($('fc-chart'));
-setInterval(() => { $('clock').textContent = 'En vivo · ' + new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }, 1000);
-setInterval(loadStats, 15000);
-}
-</script>
+<script>/*__APP__*/</script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
