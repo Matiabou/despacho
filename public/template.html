@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Despacho · backend de operaciones en vivo</title>
+<meta name="claude:search" content="Demo en vivo de un backend de operaciones para una distribuidora ficticia: API REST, pronóstico de demanda con Holt-Winters, detección de anomalías, reposición automática de stock y un mapa con los pedidos en tiempo real. Se puede probar cada endpoint desde una consola y crear pedidos. Estilo de carta topográfica, con mar celeste y rutas fucsia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--sea:light-dark(#bfe3ee,#0f2d3a);--land:light-dark(#fbfbf2,#0d1c24);--land2:light-dark(#f3f2e4,#132833);
+--brown:light-dark(#a8551b,#d98a4e);--ink:light-dark(#13242e,#e3edef);--mute:light-dark(#4d5f68,#9fb3ba);
+--mag:light-dark(#d6127e,#ff4fa8);--line:light-dark(#d9d6c3,#24414d);--card:light-dark(#ffffff,#112530);
+--deep:#13242e;--deepink:#e3edef}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--land);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:'Overpass Mono',ui-monospace,monospace}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+a{color:inherit}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+h2{font-size:clamp(28px,4vw,44px);max-width:22ch}
+h3{font-size:19px;line-height:1.2}
+p{margin:0}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+
+/* barra superior */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--land) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;text-decoration:none}
+.brand svg{width:28px;height:28px}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}
+nav a{flex:none;text-decoration:none;padding:8px 12px;border-radius:8px;color:var(--mute);font-weight:600;font-size:15px}
+nav a:hover{color:var(--ink);background:var(--land2)}
+.live{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;flex:none}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mag);box-shadow:0 0 0 0 var(--mag);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media(max-width:760px){nav{display:none}header .wrap{justify-content:space-between}}
+
+/* portada: mapa + leyenda */
+.hero{background:var(--sea);border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:0;padding:0;max-width:none}
+.legend{background:var(--land);padding:32px clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:22px;border-right:1px solid var(--line)}
+.kicker{display:flex;gap:8px;align-items:center;color:var(--brown);font-weight:600;font-size:15px}
+.legend h1{font-size:clamp(32px,3.2vw,44px)}
+.legend h1 em{font-style:normal;color:var(--mag)}
+.lead{color:var(--mute);font-size:17px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kpi{background:var(--card);padding:14px 16px}
+.kpi b{display:block;white-space:nowrap;font-size:clamp(22px,2.3vw,28px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute);display:block}
+.delta{font-size:13px;font-weight:600;display:inline-flex;gap:3px;align-items:center}
+.up{color:light-dark(#1b7a4a,#5fd39a)}.down{color:var(--mag)}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+.feed li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--land2);animation:in .4s ease-out}
+.feed li small{margin-left:auto;color:var(--mute);font-family:'Overpass Mono',monospace;font-size:13px;flex:none}
+.feed .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.mapbox{position:relative;min-height:520px;background:var(--sea);overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+#map .lb{font-size:17px}
+@media(max-width:600px){#map .lb{font-size:28px;stroke-width:7px}}
+.maplegend{position:absolute;right:16px;bottom:16px;background:color-mix(in srgb,var(--land) 90%,transparent);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;display:grid;gap:4px}
+.maplegend i{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px}
+@media(max-width:900px){.hero .wrap{grid-template-columns:1fr}.mapbox{order:-1;min-height:0;aspect-ratio:1000/840}.legend{border-right:0}.maplegend{display:none}}
+
+/* secciones */
+section{padding:clamp(48px,7vw,88px) 0;border-bottom:1px solid var(--line)}
+.head{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between;margin-bottom:28px}
+.head p{max-width:52ch;color:var(--mute)}
+.tag{display:inline-flex;align-items:center;gap:8px;color:var(--brown);font-weight:600;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--land);border-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:28px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.chart{width:100%;height:340px;display:block}
+.facts{display:grid;gap:14px}
+.fact b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.fact span{color:var(--mute);font-size:14px}
+details{border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details p,details li{color:var(--mute);font-size:15px;margin-top:8px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--mag);color:#fff;font-weight:800;display:inline-flex;align-items:center;gap:8px}
+.btn.ghost{background:transparent;border:1px solid currentColor;color:inherit}
+.btn:disabled{opacity:.6;cursor:default}
+
+/* stock */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.bar{height:10px;border-radius:5px;background:var(--land2);position:relative;min-width:90px}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--brown)}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:700;white-space:nowrap}
+.p-crit{background:color-mix(in srgb,var(--mag) 16%,transparent);color:var(--mag)}
+.p-rep{background:color-mix(in srgb,var(--brown) 16%,transparent);color:var(--brown)}
+.p-ok{background:var(--land2);color:var(--mute)}
+.p-way{background:color-mix(in srgb,var(--sea) 70%,transparent);color:var(--ink)}
+.pos{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-height:470px;overflow:auto}
+.pos li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px;border-radius:10px;background:var(--land2);font-size:14px}
+.pos li svg{grid-row:span 2;width:22px;height:22px}
+.pos small{color:var(--mute)}
+.empty{color:var(--mute);font-size:15px;padding:12px 0}
+
+/* alertas */
+.alerts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.alert{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;border-top:4px solid var(--brown)}
+.alert.alta{border-top-color:var(--mag)}
+.alert .ah{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
+.alert .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--land2);color:var(--brown);flex:none}
+.alert.alta .ic{color:var(--mag)}
+.alert p{font-weight:600;line-height:1.3}
+.alert svg.sp{width:100%;height:44px}
+.zones{display:grid;gap:10px;margin-top:8px}
+.zrow{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 56px;gap:12px;align-items:center;font-size:15px}
+.zrow .bar{height:14px}
+.zrow b{text-align:right;font-variant-numeric:tabular-nums}
+
+/* API */
+.dark{background:var(--deep);color:var(--deepink);--line:#24414d;--card:#0f1e26;--land2:#1a3240;--mute:#9fb3ba}
+.dark .tag{color:#e6a06b}
+.api{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.api{grid-template-columns:1fr}}
+.eps{display:grid;gap:6px;align-content:start}
+.ep{display:grid;grid-template-columns:52px minmax(0,1fr);gap:2px 10px;text-align:left;background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+.ep[aria-pressed=true]{background:#1a3240;border-color:#ff4fa8}
+.ep code{font-weight:600;font-size:14px}
+.ep small{grid-column:2;color:var(--mute);font-size:13px;line-height:1.35}
+.m{font:700 12px 'Overpass Mono',monospace;border-radius:6px;padding:3px 0;text-align:center;align-self:start}
+.m.GET{background:#1d4e63;color:#bfe3ee}.m.POST{background:#5c1239;color:#ffb3d6}
+.console{background:#0b161c;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:520px}
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.bar2 code{flex:1;min-width:160px}
+.st{font:700 13px 'Overpass Mono',monospace;padding:3px 8px;border-radius:6px}
+.s2{background:#174d34;color:#8ff0bd}.s4{background:#5c3a12;color:#ffcf99}.s5{background:#5c1239;color:#ffb3d6}
+.console pre{margin:0;padding:16px;font:14px/1.5 'Overpass Mono',monospace;flex:1;max-height:480px;overflow:auto;white-space:pre}
+.j-k{color:#8fd3ff}.j-s{color:#ffd08a}.j-n{color:#ff8fc7}.j-b{color:#9ff0c8}
+.curl{border-top:1px solid var(--line);padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:center}
+.curl code{flex:1;color:#9fb3ba}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:20px;align-items:end}
+label{display:grid;gap:6px;font-size:14px;font-weight:600}
+select,input,textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 12px}
+textarea{width:100%;min-height:160px;font-family:'Overpass Mono',monospace;font-size:14px}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+
+/* arquitectura */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;counter-reset:s;margin-bottom:36px}
+.step{position:relative;padding:18px 18px 18px 0}
+.step .ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--sea);color:var(--ink);margin-bottom:14px;position:relative;z-index:1}
+.step .ic svg{width:26px;height:26px}
+.step::before{content:"";position:absolute;top:44px;left:52px;right:0;border-top:2px dashed var(--brown)}
+.step:last-child::before{display:none}
+.step p{color:var(--mute);font-size:15px;margin-top:6px}
+@media(max-width:900px){.flow{grid-template-columns:1fr}.step{padding:0 0 22px 70px}.step .ic{position:absolute;left:0;top:0}.step::before{top:52px;left:25px;bottom:0;right:auto;border-top:0;border-left:2px dashed var(--brown)}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:28px}
+.stats div{background:var(--card);padding:18px}
+.stats b{display:block;font-size:34px;font-weight:800;line-height:1.1}
+.stats span{color:var(--mute);font-size:14px}
+.jobs td:first-child{font-family:'Overpass Mono',monospace;font-size:14px}
+footer{background:var(--deep);color:var(--deepink);padding:48px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:24px 48px;justify-content:space-between;align-items:end}
+footer h3{font-size:26px}
+footer p{color:#9fb3ba;margin-top:8px;max-width:56ch}
+.contact{display:flex;flex-wrap:wrap;gap:10px}
+.contact a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #24414d;text-decoration:none;font-weight:600}
+.contact a:hover{border-color:#ff4fa8}
+.small{font-size:13px;color:#9fb3ba;margin-top:24px;flex-basis:100%}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#mapa" aria-label="Despacho, inicio">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#13242e"/><path d="M8 22c4-10 12-2 16-12" stroke="#d6127e" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="8" cy="22" r="3" fill="#bfe3ee"/><circle cx="24" cy="10" r="3" fill="#bfe3ee"/></svg>
+      Despacho
+    </a>
+    <nav aria-label="Secciones">
+      <a href="#pronostico">Pronóstico</a><a href="#stock">Stock</a><a href="#alertas">Alertas</a><a href="#api">API</a><a href="#arquitectura">Arquitectura</a>
+    </nav>
+    <div class="live"><span class="dot"></span><span id="clock">En vivo</span></div>
+  </div>
+</header>
+
+<div class="hero" id="mapa">
+  <div class="wrap">
+    <div class="legend">
+      <div class="kicker"><svg class="i"><use href="#i-pin"/></svg>Centro de operaciones · Bahía Clara</div>
+      <h1>El backend de una distribuidora, <em>funcionando en vivo</em></h1>
+      <p class="lead">Entran pedidos, se descuenta stock, las compras se emiten solas y salta una alerta cuando algo se sale de lo normal.</p>
+      <div class="kpis" id="kpis" aria-live="polite">
+        <div class="kpi"><span>Pedidos hoy</span><b>…</b></div><div class="kpi"><span>Facturación hoy</span><b>…</b></div>
+        <div class="kpi"><span>Entregas a tiempo, 7 días</span><b>…</b></div><div class="kpi"><span>SKUs en alerta</span><b>…</b></div>
+      </div>
+      <div>
+        <h3 style="font-size:15px;margin-bottom:8px">Últimos eventos</h3>
+        <ul class="feed" id="feed"><li><span class="t">Arrancando el motor…</span></li></ul>
+      </div>
+    </div>
+    <div class="mapbox">
+      <svg id="map" viewBox="0 -110 1000 840" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa de Bahía Clara con tres depósitos, ocho zonas de entrega y los pedidos viajando en tiempo real"></svg>
+      <div class="maplegend">
+        <div><i style="background:var(--ink)"></i>Depósito</div>
+        <div><i style="background:var(--brown);border-radius:50%"></i>Zona de entrega</div>
+        <div><i style="background:var(--mag);border-radius:50%"></i>Pedido en camino</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="pronostico">
+  <div class="wrap">
+    <div class="head">
+      <div><div class="tag"><svg class="i"><use href="#i-chart"/></svg>Pronóstico de demanda</div><h2 id="fc-title">Calculando la semana que viene…</h2></div>
+      <div class="chips" id="cats" role="group" aria-label="Categoría"></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><svg class="chart" id="fc-chart" role="img" aria-label="Facturación diaria real y pronóstico de 14 días"></svg></div>
+      <div class="facts" id="fc-facts"></div>
+    </div>
+  </div>
+</section>
+
+<section id="stock" style="background:var(--land2)">
+  <div class="wrap">
+    <div class="head">
+      <div><div class="tag"><svg class="i"><use href="#i-box"/></svg>Reposición automática</div><h2 id="st-title">Revisando el stock…</h2></div>
+      <button class="btn" id="run-reorder"><svg class="i"><use href="#i-bolt"/></svg>Correr el job ahora</button>
+    </div>
+    <div class="grid2">
+      <div class="panel scroll">
+        <table class="stack" id="st-table"><thead><tr><th>Producto</th><th>Depósito</th><th>Stock vs. punto de pedido</th><th>Cobertura</th><th>Estado</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
+        <h3 style="margin-bottom:12px">Órdenes de compra</h3>
+        <ul class="pos" id="pos"></ul>
+      </div>
+    </div>
+    <details style="margin-top:24px;max-width:780px">
+      <summary>Cómo decide cuánto y cuándo comprar</summary>
+      <ul>
+        <li>Demanda diaria por SKU y depósito: promedio y desvío de los últimos 28 días cerrados.</li>
+        <li>Stock de seguridad = 1,65 × desvío × √(días de entrega), para cubrir el 95% de los días.</li>
+        <li>Punto de pedido = demanda diaria × días de entrega + stock de seguridad. Por debajo, el job emite una orden.</li>
+        <li>Cantidad = lote económico (EOQ) con costo de pedido de US$ 45 y costo de mantener del 25% anual.</li>
+        <li>En el servidor el job corre cada 15 minutos; en esta demo, cada 20 segundos, y las compras llegan en 40.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<section id="alertas">
+  <div class="wrap">
+    <div class="head">
+      <div><div class="tag"><svg class="i"><use href="#i-alert"/></svg>Detección de anomalías</div><h2 id="an-title">Buscando patrones raros…</h2></div>
+      <p>Compara cada zona contra los mismos días de las tres semanas anteriores, con un desvío robusto que no se deja engañar por los picos.</p>
+    </div>
+    <div class="alerts" id="alerts"></div>
+    <div class="grid2" style="margin-top:40px">
+      <div class="panel">
+        <h3>Entregas a tiempo por zona, últimos 14 días</h3>
+        <div class="zones" id="zones"></div>
+      </div>
+      <details open>
+        <summary>Qué cuenta como anomalía</summary>
+        <p>Volumen: el residuo contra lo esperado supera 3,5 desvíos robustos (MAD). Sirve para ver promociones, cortes de calle o un cliente grande que no compró.</p>
+        <p>Servicio: la proporción de entregas tarde de un día está 4 desvíos binomiales arriba de lo normal de esa zona, con al menos 4 entregas tarde.</p>
+        <p>El job corre cada hora y deja el resultado en el registro de ejecuciones.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="api" class="dark">
+  <div class="wrap">
+    <div class="head">
+      <div><div class="tag"><svg class="i"><use href="#i-code"/></svg>API REST</div><h2>Probala: es la misma API que alimenta este tablero</h2></div>
+      <p id="api-mode">Elegí un endpoint y mirá la respuesta real, con su código de estado y lo que tardó.</p>
+    </div>
+    <div class="api">
+      <div class="eps" id="eps"></div>
+      <div>
+        <div class="console">
+          <div class="bar2"><span class="m GET" id="c-m" style="padding:3px 8px">GET</span><code id="c-path">/api/health</code><span class="st s2" id="c-st">200</span><span id="c-ms" style="color:#9fb3ba"></span></div>
+          <pre id="c-out" tabindex="0" aria-label="Respuesta JSON"></pre>
+          <div class="curl"><code id="c-curl"></code><button class="btn ghost" id="c-copy" style="min-height:36px">Copiar</button></div>
+        </div>
+        <form class="form" id="order-form" aria-label="Crear un pedido">
+          <label>Zona<select id="f-zone"></select></label>
+          <label>Producto<select id="f-sku"></select></label>
+          <label>Cantidad<input id="f-qty" type="number" min="1" max="50" value="3" inputmode="numeric"></label>
+          <button class="btn" type="submit"><svg class="i"><use href="#i-truck"/></svg>Crear pedido</button>
+        </form>
+        <p class="note">Mandá cantidad 0 o 60 para ver cómo responde la validación (422).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="arquitectura">
+  <div class="wrap">
+    <div class="head">
+      <div><div class="tag"><svg class="i"><use href="#i-db"/></svg>Arquitectura</div><h2>Un motor, cinco piezas y cero dependencias</h2></div>
+      <p>Node 22 con su SQLite incorporado. El mismo archivo de lógica corre en el servidor y, para esta demo, en tu navegador.</p>
+    </div>
+    <div class="flow">
+      <div class="step"><div class="ic"><svg class="i"><use href="#i-truck"/></svg></div><h3>Pedidos</h3><p>Entran por POST /api/orders, se validan y se asignan al depósito con stock más cercano.</p></div>
+      <div class="step"><div class="ic"><svg class="i"><use href="#i-db"/></svg></div><h3>SQLite</h3><p>Pedidos, stock, compras y ejecuciones de jobs, en una base con WAL y transacciones.</p></div>
+      <div class="step"><div class="ic"><svg class="i"><use href="#i-cog"/></svg></div><h3>Jobs programados</h3><p>Reposición, recepción de compras, cierre de entregas y detección de anomalías.</p></div>
+      <div class="step"><div class="ic"><svg class="i"><use href="#i-code"/></svg></div><h3>API + tiempo real</h3><p>12 endpoints REST con errores claros, y un stream SSE que empuja cada evento.</p></div>
+      <div class="step"><div class="ic"><svg class="i"><use href="#i-chart"/></svg></div><h3>Tablero</h3><p>Esta página: consume la API y se redibuja con cada evento.</p></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="grid2">
+      <div class="panel scroll">
+        <h3 style="margin-bottom:10px">Registro de jobs</h3>
+        <table class="jobs stack" id="jobs"><thead><tr><th>Job</th><th>Hora</th><th>Duración</th><th>Resultado</th></tr></thead><tbody></tbody></table>
+      </div>
+      <details open id="own">
+        <summary>Probá el pronóstico con tus propios datos</summary>
+        <p>Pegá un CSV con fecha y valor (AAAA-MM-DD,valor), al menos 14 filas. Va a POST /api/analyze.</p>
+        <textarea id="csv" aria-label="CSV con fecha y valor" placeholder="fecha,ventas&#10;2026-10-01,1200&#10;2026-10-02,1350"></textarea>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn" id="csv-run">Analizar</button><button class="btn ghost" id="csv-sample">Cargar un ejemplo</button>
+        </div>
+        <p id="csv-msg" class="note" aria-live="polite"></p>
+        <svg class="chart" id="csv-chart" style="height:220px;display:none" role="img" aria-label="Tu serie y su pronóstico"></svg>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <h3>Hecho por Matías Aboudara</h3>
+      <p>Backends, automatizaciones y tableros a medida. Si tu operación vive en planillas, esto es lo que puede pasar.</p>
+    </div>
+    <div class="contact">
+      <a href="mailto:matiasaboudara@gmail.com"><svg class="i"><use href="#i-mail"/></svg>matiasaboudara@gmail.com</a>
+      <a href="https://www.linkedin.com/in/mat%C3%ADas-aboudara/"><svg class="i"><use href="#i-link"/></svg>LinkedIn</a>
+      <a href="https://wa.me/5491136918797"><svg class="i"><use href="#i-chat"/></svg>+54 9 11 3691 8797</a>
+    </div>
+    <p class="small">Bahía Clara y su distribuidora son ficticias: los datos se generan con una semilla fija (75 días de historia) y el simulador agrega pedidos mientras mirás.</p>
+  </div>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 17.5v.5"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M1 6h13v10H1zM14 10h4l3 3v3h-7"/><circle cx="5.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 7l10 10M17 9v8H9"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 7H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/></symbol>
+</svg>
+
+<script>/*__ENGINE__*/</script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf0 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+const usd = (v) => 'US$ ' + nf0.format(v);
+const usd2 = (v) => 'US$ ' + new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+const pd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dm = (s) => pd(s).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
+const hm = (iso) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const icon = (n, cls = 'i') => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
+const E = window.Despacho;
+const REMOTE = window.DESPACHO_REMOTE === true;
+const WH = Object.fromEntries(E.WAREHOUSES.map((w) => [w.id, w]));
+const ZN = Object.fromEntries(E.ZONES.map((z) => [z.id, z]));
+const PR = Object.fromEntries(E.PRODUCTS.map((p) => [p.sku, p]));
+
+/* ---------- transporte: servidor real o motor local ---------- */
+let local = null;
+const listeners = [];
+function boot() {
+  if (REMOTE) {
+    const es = new EventSource('/api/stream');
+    es.onmessage = (m) => { try { const e = JSON.parse(m.data); listeners.forEach((f) => f(e)); } catch (_) {} };
+    return;
+  }
+  const data = E.generate({ seed: 42 });
+  const store = E.createStore(data);
+  const api = E.createApi(store, { leadMs: 40000 });
+  local = { store, api };
+  store.on((e) => listeners.forEach((f) => f(JSON.parse(JSON.stringify(e)))));
+  const r = E.rng(Date.now() & 0xffff);
+  const tick = () => { E.simulateOrder(store, r); setTimeout(tick, 900 + r() * 1600); };
+  setTimeout(tick, 600);
+  setTimeout(() => E.reorderJob(store, { leadMs: 40000 }), 2500);
+  setInterval(() => E.reorderJob(store, { leadMs: 40000 }), 20000);
+  setInterval(() => E.receiveJob(store), 5000);
+  setInterval(() => E.deliveryJob(store), 12000);
+  setInterval(() => E.anomalyJob(store), 60000);
+  setTimeout(() => E.anomalyJob(store), 1200);
+}
+async function call(method, path, body) {
+  const t0 = performance.now();
+  if (REMOTE) {
+    const res = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, body: await res.json(), ms: performance.now() - t0 };
+  }
+  const [p, qs] = path.split('?');
+  const out = local.api.handle({ method, path: p, query: Object.fromEntries(new URLSearchParams(qs || '')), body: body ? JSON.parse(JSON.stringify(body)) : undefined });
+  return { status: out.status, body: JSON.parse(JSON.stringify(out.body)), ms: performance.now() - t0 };
+}
+const get = async (p) => (await call('GET', p)).body;
+
+/* ---------- mapa ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const map = $('map');
+const X = (x) => x * 1000, Y = (y) => y * 620;
+const routeD = (a, b) => { const mx = (X(a.x) + X(b.x)) / 2 + (Y(b.y) - Y(a.y)) * 0.18, my = (Y(a.y) + Y(b.y)) / 2 - (X(b.x) - X(a.x)) * 0.18; return `M${X(a.x)},${Y(a.y)} Q${mx},${my} ${X(b.x)},${Y(b.y)}`; };
+function drawMap() {
+  const land = 'M-900,-700 H905 L905,-20 C880,60 930,120 900,190 C870,250 920,300 935,350 C950,420 890,470 905,540 C912,580 890,610 880,640 L880,1400 H-900 Z';
+  const contours = [[360, 96, 60, 34], [360, 96, 105, 60], [360, 96, 150, 88], [170, 390, 55, 40], [170, 390, 100, 70]];
+  const streets = [];
+  for (let i = -10; i < 13; i++) streets.push(`M${i * 80},-700 V1400`);
+  for (let i = -8; i < 17; i++) streets.push(`M-900,${i * 80} H1000`);
+  const routes = E.ZONES.map((z) => `<path id="r-${z.wh}-${z.id}" d="${routeD(WH[z.wh], z)}" fill="none" stroke="var(--brown)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".75"/>`).join('');
+  map.innerHTML = `
+    <defs><clipPath id="landclip"><path d="${land}"/></clipPath></defs>
+    <rect x="-900" y="-700" width="2800" height="2100" fill="var(--sea)"/>
+    ${[40, 80, 120].map((o) => `<path d="${land}" transform="translate(${o} 0)" fill="none" stroke="color-mix(in srgb,var(--ink) 10%,transparent)" stroke-width="1.2"/>`).join('')}
+    <ellipse cx="965" cy="300" rx="26" ry="14" fill="var(--land)" stroke="var(--brown)" stroke-width="1"/>
+    <path d="${land}" fill="var(--land)" stroke="var(--brown)" stroke-width="2"/>
+    <g clip-path="url(#landclip)" stroke="color-mix(in srgb,var(--ink) 7%,transparent)" stroke-width="1">${streets.map((d) => `<path d="${d}"/>`).join('')}</g>
+    <g fill="none" stroke="var(--brown)" stroke-width="1.2" opacity=".55">${contours.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`).join('')}</g>
+    <path d="M520,-700 L520,-10 C540,120 470,200 520,320 C560,420 500,520 540,640 L540,1400" fill="none" stroke="var(--sea)" stroke-width="9" clip-path="url(#landclip)"/>
+    <g id="mroutes">${routes}</g>
+    <g id="mzones">${E.ZONES.map((z) => `<g transform="translate(${X(z.x)} ${Y(z.y)})"><circle id="zc-${z.id}" r="14" fill="color-mix(in srgb,var(--brown) 22%,var(--land))" stroke="var(--brown)" stroke-width="2"/><text class="lb" y="34" text-anchor="middle" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="5">${esc(z.name)}</text><text id="zt-${z.id}" y="5" text-anchor="middle" font-size="12" font-weight="800" fill="var(--ink)"></text></g>`).join('')}</g>
+    <g id="mwh">${E.WAREHOUSES.map((w) => `<g transform="translate(${X(w.x)} ${Y(w.y)})"><rect x="-15" y="-15" width="30" height="30" rx="5" fill="var(--ink)"/><path d="M-7 3h14M-7 -3h14" stroke="var(--land)" stroke-width="2.5"/><text class="lb" x="22" y="6" font-weight="800" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="5">${esc(w.name)}</text></g>`).join('')}</g>
+    <g id="trips"></g>
+    <g transform="translate(960 -50)" fill="none" stroke="var(--ink)" stroke-width="1.5"><circle r="22"/><path d="M0 -30 L6 0 L0 30 L-6 0 Z" fill="var(--ink)"/><text y="-36" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)" stroke="none">N</text></g>
+    <g transform="translate(40 700)" font-size="12" fill="var(--ink)"><path d="M0 0h120" stroke="var(--ink)" stroke-width="3"/><path d="M0 0h60" stroke="var(--land)" stroke-width="3"/><text y="-8">0</text><text x="112" y="-8">2 km</text></g>`;
+}
+const todayCount = {};
+function trip(e) {
+  const g = $('trips'), o = e.order;
+  let path = document.getElementById(`r-${o.wh}-${o.zone}`);
+  if (!path) {
+    path = document.createElementNS(NS, 'path');
+    path.id = `r-${o.wh}-${o.zone}`;
+    path.setAttribute('d', routeD(WH[o.wh], ZN[o.zone]));
+    path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'var(--mag)'); path.setAttribute('stroke-width', '1.5'); path.setAttribute('stroke-dasharray', '2 7'); path.setAttribute('opacity', '.6');
+    $('mroutes').appendChild(path);
+  }
+  todayCount[o.zone] = (todayCount[o.zone] || 0) + 1;
+  const len = path.getTotalLength();
+  const dot = document.createElementNS(NS, 'circle');
+  dot.setAttribute('r', o.source === 'api' ? 9 : 6); dot.setAttribute('fill', 'var(--mag)'); dot.setAttribute('stroke', 'var(--land)'); dot.setAttribute('stroke-width', '2');
+  g.appendChild(dot);
+  const dur = 2400, t0 = performance.now();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step = (now) => {
+    const k = reduce ? 1 : Math.min(1, (now - t0) / dur);
+    const ease = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+    const p = path.getPointAtLength(len * ease);
+    dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
+    if (k < 1) requestAnimationFrame(step);
+    else { dot.remove(); ping(o.zone); }
+  };
+  requestAnimationFrame(step);
+}
+function ping(zone) {
+  const z = ZN[zone];
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('cx', X(z.x)); c.setAttribute('cy', Y(z.y)); c.setAttribute('r', 14); c.setAttribute('fill', 'none'); c.setAttribute('stroke', 'var(--mag)'); c.setAttribute('stroke-width', 3);
+  $('trips').appendChild(c);
+  c.animate([{ r: 14, opacity: 1 }, { r: 40, opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => c.remove();
+  const n = todayCount[zone] || 0;
+  const t = $('zt-' + zone); if (t) t.textContent = n || '';
+  const zc = $('zc-' + zone); if (zc) zc.setAttribute('r', Math.min(26, 13 + Math.sqrt(n)));
+}
+
+/* ---------- KPIs y feed ---------- */
+function delta(v, unit = '%') {
+  if (v == null) return '';
+  const up = v >= 0;
+  return `<span class="delta ${up ? 'up' : 'down'}">${icon(up ? 'up' : 'down')}${up ? '+' : ''}${nf1.format(v)}${unit}</span>`;
+}
+async function loadKpis() {
+  const k = await get('/api/kpis');
+  const crit = k.stockAlerts.critical + k.stockAlerts.reorder;
+  $('kpis').innerHTML = [
+    ['Pedidos hoy', nf0.format(k.orders.value), delta(k.orders.changePct)],
+    ['Facturación hoy', usd(k.revenue.value), delta(k.revenue.changePct)],
+    ['Entregas a tiempo, 7 días', nf1.format(k.onTimeRate7d.value) + '%', delta(k.onTimeRate7d.changePts, ' pts')],
+    ['SKUs en alerta', nf0.format(crit), `<span class="delta">${nf0.format(k.stockAlerts.openPOs)} compras en camino</span>`],
+  ].map(([l, v, d]) => `<div class="kpi"><span>${esc(l)}</span><b>${esc(v)}</b>${d}</div>`).join('') +
+  `<div class="kpi" style="grid-column:1/-1;padding:8px 16px"><span>Contra el ${esc(dm(k.comparedWith.slice(0, 10)))} a la misma hora · ${nf0.format(k.inRoute)} pedidos en ruta ahora</span></div>`;
+}
+const feedItems = [];
+function feed(icn, text, ts) {
+  feedItems.unshift({ icn, text, ts });
+  feedItems.length = Math.min(feedItems.length, 5);
+  $('feed').innerHTML = feedItems.map((f) => `<li>${icon(f.icn)}<span class="t">${esc(f.text)}</span><small>${esc(hm(f.ts))}</small></li>`).join('');
+}
+
+/* ---------- pronóstico ---------- */
+function drawChart(svg, d) {
+  const w = svg.clientWidth || 600, h = svg.clientHeight || 300;
+  const m = { l: 56, r: 26, t: 14, b: 28 };
+  const pts = [...d.history.map((p) => ({ date: p.date, v: p.value, f: p.fitted })), ...d.forecast.map((p) => ({ date: p.date, fc: p.value, lo: p.lo, hi: p.hi }))];
+  const max = Math.max(...pts.map((p) => Math.max(p.v ?? 0, p.hi ?? 0))) * 1.08 || 1;
+  const x = (i) => m.l + (i / (pts.length - 1)) * (w - m.l - m.r);
+  const y = (v) => h - m.b - (v / max) * (h - m.t - m.b);
+  const n = d.history.length;
+  const line = (arr, key, off = 0) => arr.map((p, i) => (p[key] == null ? null : `${x(i + off)},${y(p[key])}`)).filter(Boolean).join(' ');
+  const fc = pts.slice(n - 1).map((p, i) => ({ ...p, fc: i === 0 ? p.v : p.fc, lo: i === 0 ? p.v : p.lo, hi: i === 0 ? p.v : p.hi }));
+  const band = fc.map((p, i) => `${x(n - 1 + i)},${y(p.hi)}`).join(' ') + ' ' + fc.map((p, i) => `${x(n - 1 + i)},${y(p.lo)}`).reverse().join(' ');
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => max * k);
+  const every = w < 520 ? 14 : 7;
+  const xl = pts.map((p, i) => ({ p, i })).filter(({ i }) => (pts.length - 1 - i) % every === 0);
+  const fmt = max > 5000 ? (v) => nf0.format(v / 1000) + ' k' : (v) => nf0.format(v);
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `
+    ${ticks.map((t) => `<line x1="${m.l}" x2="${w - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(t)}</text>`).join('')}
+    <rect x="${x(n - 1)}" y="${m.t}" width="${w - m.r - x(n - 1)}" height="${h - m.t - m.b}" fill="color-mix(in srgb,var(--mag) 5%,transparent)"/>
+    <text x="${x(n - 1) + 8}" y="${m.t + 14}" font-size="13" font-weight="700" fill="var(--mag)">Pronóstico</text>
+    <polygon points="${band}" fill="color-mix(in srgb,var(--mag) 16%,transparent)"/>
+    ${d.history.some((p) => p.fitted != null) ? `<polyline points="${line(d.history, 'fitted')}" fill="none" stroke="var(--brown)" stroke-width="1.5" stroke-dasharray="4 4"/>` : ''}
+    <polyline points="${line(d.history, 'value')}" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round"/>
+    <polyline points="${fc.map((p, i) => `${x(n - 1 + i)},${y(p.fc)}`).join(' ')}" fill="none" stroke="var(--mag)" stroke-width="2.6" stroke-linejoin="round"/>
+    ${(d.anomalies || []).map((a) => { const i = d.history.findIndex((p) => p.date === a.date); return i < 0 ? '' : `<circle cx="${x(i)}" cy="${y(a.value)}" r="6" fill="none" stroke="var(--mag)" stroke-width="2.5"/>`; }).join('')}
+    ${xl.map(({ p, i }) => `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(dm(p.date))}</text>`).join('')}`;
+}
+let fcData = null, fcCat = '';
+async function loadForecast() {
+  fcData = await get('/api/forecast' + (fcCat ? '?cat=' + fcCat : ''));
+  const ch = ((fcData.next7 - fcData.last7) / fcData.last7) * 100;
+  const catName = fcCat ? E.CATEGORIES.find((c) => c.id === fcCat).name.toLowerCase() : '';
+  $('fc-title').textContent = `La semana que viene se esperan ${usd(fcData.next7)}${catName ? ' en ' + catName : ''}, ${ch >= 0 ? '+' : ''}${nf1.format(ch)}% contra esta`;
+  const peak = fcData.forecast.slice(0, 7).reduce((a, b) => (b.value > a.value ? b : a));
+  $('fc-facts').innerHTML = `
+    <div class="fact"><b>${nf1.format(fcData.model.mape)}%</b><span>Error medio del modelo (MAPE) en los días que ya pasaron</span></div>
+    <div class="fact"><b>${esc(pd(peak.date).toLocaleDateString('es-AR', { weekday: 'long' }))}</b><span>Día más fuerte de la semana que viene, con ${usd(peak.value)} esperados</span></div>
+    <div class="fact"><b>±${usd(fcData.forecast[6].hi - fcData.forecast[6].value)}</b><span>Margen al 95% a 7 días; se abre a medida que el horizonte se aleja</span></div>
+    <details><summary>Cómo se calcula</summary><p>${esc(fcData.model.method)} con estacionalidad de ${fcData.model.season} días (α ${fcData.model.alpha}, β ${fcData.model.beta}, γ ${fcData.model.gamma}). La línea punteada marrón es lo que el modelo esperaba cada día; la negra, lo que pasó.</p></details>`;
+  drawChart($('fc-chart'), fcData);
+}
+$('cats').innerHTML = [{ id: '', name: 'Todas' }, ...E.CATEGORIES].map((c) => `<button class="chip" data-cat="${c.id}" aria-pressed="${c.id === ''}">${esc(c.name)}</button>`).join('');
+$('cats').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  fcCat = b.dataset.cat;
+  for (const x of $('cats').children) x.setAttribute('aria-pressed', x === b);
+  loadForecast();
+});
+
+/* ---------- stock ---------- */
+const pill = (s) => `<span class="pill ${s === 'crítico' ? 'p-crit' : s === 'reponer' ? 'p-rep' : 'p-ok'}">${esc(s)}</span>`;
+async function loadStock() {
+  const inv = await get('/api/inventory');
+  const pos = await get('/api/purchase-orders');
+  const bad = inv.items.filter((r) => r.status !== 'ok');
+  const open = pos.items.filter((p) => p.status === 'en camino').length;
+  $('st-title').textContent = bad.length ? `${bad.length} productos por debajo del punto de pedido; ${open} compras ya en camino` : 'Todo el stock está por encima del punto de pedido';
+  const rows = (bad.length ? bad : inv.items).slice(0, 10);
+  $('st-table').tBodies[0].innerHTML = rows.map((r) => {
+    const max = Math.max(r.reorderPoint * 1.6, r.stock, 1);
+    return `<tr><td><b>${esc(r.name)}</b><br><small style="color:var(--mute)">${esc(r.sku)} · ${nf1.format(r.dailyDemand)} u/día</small></td><td>${esc(WH[r.wh].name.replace('Depósito ', ''))}</td>
+    <td><div class="bar" title="${r.stock} unidades, punto de pedido ${r.reorderPoint}"><i style="width:${(r.stock / max) * 100}%;background:${r.status === 'crítico' ? 'var(--mag)' : 'var(--brown)'}"></i><u style="left:${(r.reorderPoint / max) * 100}%"></u></div><small style="color:var(--mute)">${nf0.format(r.stock)} de ${nf0.format(r.reorderPoint)}</small></td>
+    <td>${r.coverDays == null ? '–' : nf1.format(r.coverDays) + ' días'}</td><td>${pill(r.status)}${r.openPO ? `<br><small style="color:var(--mute)">${esc(r.openPO)}</small>` : ''}</td></tr>`;
+  }).join('');
+  $('pos').innerHTML = pos.items.length ? pos.items.slice(0, 12).map((p) => `<li>${icon(p.status === 'recibida' ? 'check' : 'truck')}<b>${esc(p.id)} · ${esc(p.name)}</b><span class="pill ${p.status === 'recibida' ? 'p-ok' : 'p-way'}">${esc(p.status)}</span>
+    <small>${nf0.format(p.qty)} u a ${esc(WH[p.wh].name)} · ${usd(p.cost)} · ${esc(p.reason)}</small><small>${p.status === 'recibida' ? 'llegó ' + esc(hm(p.receivedAt)) : 'llega ' + esc(hm(p.eta))}</small></li>`).join('') : '<li class="empty">El job todavía no emitió órdenes.</li>';
+}
+$('run-reorder').addEventListener('click', async () => {
+  const b = $('run-reorder'); b.disabled = true;
+  const r = await call('POST', '/api/jobs/reorder');
+  show('POST', '/api/jobs/reorder', r);
+  b.disabled = false;
+  b.lastChild.textContent = r.body.result && r.body.result.created.length ? `Emitió ${r.body.result.created.length} órdenes` : 'Sin faltantes nuevos';
+  setTimeout(() => { b.lastChild.textContent = 'Correr el job ahora'; }, 3000);
+  loadStock(); loadKpis();
+});
+
+/* ---------- alertas ---------- */
+const spark = (vals) => {
+  const max = Math.max(...vals, 1), w = 240, h = 44;
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * (w - 8) + 4},${h - 4 - (v / max) * (h - 10)}`);
+  const last = pts[pts.length - 1].split(',');
+  return `<svg class="sp" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts.join(' ')}" fill="none" stroke="var(--mute)" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--mag)"/></svg>`;
+};
+async function loadAlerts() {
+  const a = await get('/api/anomalies?days=30');
+  $('an-title').textContent = `${a.count} anomalías en los últimos 30 días`;
+  $('alerts').innerHTML = a.items.map((x) => `<article class="alert ${esc(x.severity)}"><div class="ah"><span class="ic">${icon(x.kind === 'servicio' ? 'clock' : x.direction === 'alza' ? 'up' : 'down')}</span><span>${esc(dm(x.date))} · ${esc(x.kind)} · severidad ${esc(x.severity)}</span></div>
+    <p>${esc(x.message)}</p>${spark(x.spark)}<small style="color:var(--mute)">${x.kind === 'servicio' ? 'Entregas tarde (%) en las dos semanas previas' : 'Pedidos por día en las dos semanas previas'} · z = ${nf1.format(x.z)}</small></article>`).join('');
+  const zs = await get('/api/zones');
+  $('zones').innerHTML = zs.items.map((z) => `<div class="zrow"><span>${esc(z.name)}</span><div class="bar"><i style="width:${Math.max(0, (z.onTimeRate - 80) / 20) * 100}%;background:${z.onTimeRate < 90 ? 'var(--mag)' : 'var(--ink)'}"></i></div><b>${nf1.format(z.onTimeRate)}%</b></div>`).join('') +
+    '<small style="color:var(--mute)">La barra arranca en 80%. En fucsia, las zonas por debajo de 90%.</small>';
+}
+
+/* ---------- consola de la API ---------- */
+const ROUTES = E.createApi(E.createStore({ meta: {}, orders: [], stock: {} })).routes;
+const examples = { '/api/forecast': '/api/forecast?cat=beb&horizon=7', '/api/inventory': '/api/inventory?status=crítico', '/api/orders': '/api/orders?limit=5', '/api/anomalies': '/api/anomalies?days=14' };
+const bodies = { '/api/orders': { zone: 'z4', items: [{ sku: 'BEB-02', qty: 2 }, { sku: 'ALM-01', qty: 1 }] }, '/api/analyze': { csv: '2026-11-01,120\n2026-11-02,135\n…' } };
+$('eps').innerHTML = ROUTES.map((r, i) => `<button class="ep" data-i="${i}" aria-pressed="${i === 0}"><span class="m ${r.method}">${r.method}</span><code>${esc(r.path)}</code><small>${esc(r.doc)}</small></button>`).join('');
+function hl(json) {
+  return esc(json).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)/g, (m, s, colon, b, n) => s ? `<span class="${colon ? 'j-k' : 'j-s'}">${s}</span>${colon || ''}` : b ? `<span class="j-b">${b}</span>` : `<span class="j-n">${n}</span>`);
+}
+function show(method, path, r, body) {
+  $('c-m').className = 'm ' + method; $('c-m').style.padding = '3px 8px'; $('c-m').textContent = method;
+  $('c-path').textContent = path;
+  $('c-st').textContent = r.status; $('c-st').className = 'st s' + String(r.status)[0];
+  $('c-ms').textContent = `${nf1.format(r.ms)} ms ${REMOTE ? '' : 'en tu navegador'}`;
+  let txt = JSON.stringify(r.body, null, 2);
+  if (txt.length > 60000) txt = txt.slice(0, 60000) + '\n…';
+  $('c-out').innerHTML = hl(txt);
+  const host = REMOTE ? location.origin : 'http://localhost:3000';
+  $('c-curl').textContent = `curl ${method === 'POST' ? '-X POST -H "content-type: application/json" ' : ''}${body ? `-d '${JSON.stringify(body)}' ` : ''}"${host}${encodeURI(path).replace(/%25/g, '%')}"`;
+}
+$('eps').addEventListener('click', async (e) => {
+  const b = e.target.closest('.ep'); if (!b) return;
+  for (const x of $('eps').children) x.setAttribute('aria-pressed', x === b);
+  const r = ROUTES[+b.dataset.i];
+  const path = examples[r.path] && r.method === 'GET' ? examples[r.path] : r.path;
+  let body = r.method === 'POST' ? bodies[r.path] : undefined;
+  if (r.path === '/api/analyze') body = { csv: sampleCSV() };
+  const res = await call(r.method, path, body);
+  show(r.method, path, res, r.path === '/api/analyze' ? { csv: '…' } : body);
+});
+$('c-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('c-curl').textContent); $('c-copy').textContent = 'Copiado'; } catch (_) { $('c-copy').textContent = 'No se pudo'; } setTimeout(() => { $('c-copy').textContent = 'Copiar'; }, 1600); });
+$('f-zone').innerHTML = E.ZONES.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('');
+$('f-sku').innerHTML = E.PRODUCTS.map((p) => `<option value="${p.sku}">${esc(p.name)}</option>`).join('');
+$('order-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { zone: $('f-zone').value, items: [{ sku: $('f-sku').value, qty: Number($('f-qty').value) }] };
+  const r = await call('POST', '/api/orders', body);
+  show('POST', '/api/orders', r, body);
+  for (const x of $('eps').children) x.setAttribute('aria-pressed', ROUTES[+x.dataset.i].method === 'POST' && ROUTES[+x.dataset.i].path === '/api/orders');
+});
+
+/* ---------- arquitectura, jobs y CSV ---------- */
+async function loadJobs() {
+  const j = await get('/api/jobs');
+  $('jobs').tBodies[0].innerHTML = j.items.slice(0, 8).map((r) => `<tr><td>${esc(r.job)}</td><td>${esc(hm(r.at))}</td><td>${r.ms < 1 ? '< 1' : nf1.format(r.ms)} ms</td><td>${r.ok ? '' : '<span class="pill p-crit">error</span> '}${esc(r.summary || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Esperando la primera ejecución…</td></tr>';
+}
+async function loadStats() {
+  const h = await get('/api/health');
+  $('stats').innerHTML = [
+    [nf0.format(h.orders), 'pedidos en la base'], [String(ROUTES.length), 'endpoints REST + 1 stream'], ['0', 'dependencias externas'], ['4', 'jobs programados'], [h.version, 'versión del motor'],
+  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+}
+function sampleCSV() {
+  const r = E.rng(7), out = ['fecha,ventas'];
+  const base = new Date(); base.setDate(base.getDate() - 70);
+  for (let i = 0; i < 70; i++) {
+    const d = new Date(base); d.setDate(base.getDate() + i);
+    let v = 900 + i * 6 + [ -180, 40, 60, 80, 120, 260, 90 ][d.getDay()] + (r() - 0.5) * 120;
+    if (i === 52) v *= 1.9;
+    out.push(`${E.dstr(d)},${Math.round(v)}`);
+  }
+  return out.join('\n');
+}
+$('csv-sample').addEventListener('click', () => { $('csv').value = sampleCSV(); $('csv').dispatchEvent(new Event('input', { bubbles: true })); });
+$('csv-run').addEventListener('click', async () => {
+  const r = await call('POST', '/api/analyze', { csv: $('csv').value });
+  const c = $('csv-chart');
+  if (r.status !== 200) { $('csv-msg').textContent = `${r.status}: ${r.body.error}`; c.style.display = 'none'; return; }
+  const sum = r.body.forecast.slice(0, 7).reduce((a, f) => a + f.value, 0);
+  $('csv-msg').textContent = `${r.body.rows} filas leídas. Próximos 7 días: ${nf0.format(sum)} en total. Error medio ${nf1.format(r.body.model.mape)}%. ${r.body.anomalies.length ? `Valores fuera de lo normal: ${r.body.anomalies.map((a) => dm(a.date)).join(', ')}.` : 'Sin valores fuera de lo normal.'}`;
+  c.style.display = 'block';
+  drawChart(c, r.body);
+});
+
+/* ---------- arranque ---------- */
+let pending = null;
+const soon = (fn, ms = 700) => { if (!pending) pending = setTimeout(() => { pending = null; fn(); }, ms); };
+const refresh = () => { loadKpis(); loadStock(); loadJobs(); };
+listeners.push((e) => {
+  if (e.type === 'order') { trip(e); feed('cart', `${e.order.id} · ${ZN[e.order.zone].name} · ${usd2(e.order.total)}`, new Date(e.ts).toISOString()); soon(refresh); }
+  else if (e.type === 'po') { feed(e.po.status === 'recibida' ? 'check' : 'truck', e.po.status === 'recibida' ? `Llegó ${e.po.id}: ${e.po.qty} u de ${e.po.name}` : `Compra ${e.po.id}: ${e.po.qty} u de ${e.po.name}`, new Date(e.ts).toISOString()); soon(refresh); }
+  else if (e.type === 'stock') feed('alert', e.message, new Date(e.ts).toISOString());
+  else if (e.type === 'job') soon(refresh);
+});
+drawMap();
+boot();
+(async () => {
+  const dayOrders = REMOTE ? [] : local.store.byDate.get(E.dstr(new Date())) || [];
+  for (const o of dayOrders) todayCount[o.zone] = (todayCount[o.zone] || 0) + 1;
+  for (const z of E.ZONES) ping(z.id);
+  await Promise.all([loadKpis(), loadForecast(), loadStock(), loadAlerts(), loadJobs(), loadStats()]);
+  $('api-mode').textContent = REMOTE ? 'Conectado al servidor Node: cada respuesta sale de SQLite.' : 'Responde el mismo motor del servidor, corriendo en tu navegador. Con node server.js responde desde SQLite.';
+  $('eps').children[1].click();
+})();
+const fcRO = new ResizeObserver(() => fcData && drawChart($('fc-chart'), fcData));
+fcRO.observe($('fc-chart'));
+setInterval(() => { $('clock').textContent = 'En vivo · ' + new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }, 1000);
+setInterval(loadStats, 15000);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
